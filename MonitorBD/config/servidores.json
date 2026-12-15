@@ -1,0 +1,26 @@
+{
+  "servidores": [
+    { "nome": "dw.prd.sql.hdi.br" },
+    { "nome": "hdiwsql19paf" },
+    { "nome": "hdiwsql19pas" },
+    { "nome": "rosie.sta.prd.sql.hdi.br" },
+    { "nome": "rosie01.prd.sql.hdi.br" },
+    { "nome": "rosie02.prd.sql.hdi.br" },
+    { "nome": "infra.prd.sql.hdi.br" },
+    { "nome": "atuarial.prd.sql.hdi.br" },
+    { "nome": "resseguro.prd.sql.hdi.br" },
+    { "nome": "bi.prd.sql.hdi.br" },
+    { "nome": "ssis.prd.sql.hdi.br", "ignorarBancos": [] }
+  ],
+
+  "limiteLinhas": 500000,
+  "limiteMB": 1024,
+
+  "diasComparacao": 1,
+  "minimoLinhasExibir": 10000,
+  "minimoMBExibir": 50,
+
+  "retencaoDias": 90,
+  "pontosHistorico": 60,
+  "timeoutConsultaSeg": 120
+}

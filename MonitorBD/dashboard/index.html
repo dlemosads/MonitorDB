@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Monitor de Crescimento — SQL Server</title>
+<style>
+:root {
+  color-scheme: light;
+  --page: #f9f9f9; --surface: #ffffff; --ink: #191919; --ink-2: #666666;
+  --grid: #e7e7e7; --axis: #c2c2c2; --border: rgba(11,11,11,.10); --hover: rgba(11,11,11,.05);
+  --pos: #257de0; --neg: #ec4647;
+  --st-crit: #dc3c3d; --st-warn: #fbb315; --st-good: #0aac23; --st-down: #8a8a8a;
+  --font: system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) {
+    color-scheme: dark;
+    --page: #0b0b0b; --surface: #191919; --ink: #efefef; --ink-2: #9c9c9c;
+    --grid: #303030; --axis: #474747; --border: rgba(255,255,255,.10); --hover: rgba(255,255,255,.06);
+    --pos: #338ced; --neg: #eb6263; --st-down: #9c9c9c;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #0b0b0b; --surface: #191919; --ink: #efefef; --ink-2: #9c9c9c;
+  --grid: #303030; --axis: #474747; --border: rgba(255,255,255,.10); --hover: rgba(255,255,255,.06);
+  --pos: #338ced; --neg: #eb6263; --st-down: #9c9c9c;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 14px/1.45 var(--font); }
+.wrap { max-width: 1400px; margin: 0 auto; padding: 20px 24px 48px; }
+
+header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; }
+h1 { font-size: 20px; margin: 0 0 4px; font-weight: 650; }
+.meta { color: var(--ink-2); font-size: 13px; }
+.meta b { color: var(--ink); font-weight: 600; }
+.acoes { display: flex; gap: 8px; }
+button, select, input { font: inherit; color: inherit; }
+.btn { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 6px 12px; cursor: pointer; }
+.btn:hover { background: var(--hover); }
+
+.aviso { border: 1px solid var(--border); border-left: 4px solid var(--st-warn); background: var(--surface); border-radius: 8px; padding: 10px 14px; margin-bottom: 16px; font-size: 13px; }
+.aviso.erro { border-left-color: var(--st-crit); }
+.aviso ul { margin: 6px 0 0; padding-left: 18px; }
+
+.filtros { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; margin-bottom: 16px; }
+.filtros label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--ink-2); }
+.filtros select, .filtros input[type=search], .filtros input[type=number] {
+  background: var(--page); border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; min-width: 150px; color: var(--ink);
+}
+.filtros input[type=number] { width: 120px; min-width: 0; }
+.filtros .chk { flex-direction: row; align-items: center; gap: 6px; color: var(--ink); font-size: 13px; padding-bottom: 7px; }
+.filtros .sep { width: 1px; align-self: stretch; background: var(--border); }
+
+.kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 16px; }
+.kpi { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; }
+.kpi .rot { font-size: 12px; color: var(--ink-2); }
+.kpi .val { font-size: 28px; font-weight: 650; margin: 2px 0; }
+.kpi .sub { font-size: 12px; color: var(--ink-2); }
+
+.grade { display: grid; grid-template-columns: 3fr 2fr; gap: 12px; margin-bottom: 12px; }
+.cartao { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; min-width: 0; }
+.cartao h2 { font-size: 14px; font-weight: 600; margin: 0; }
+.cartao .cab { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 4px; flex-wrap: wrap; }
+.cartao .desc { font-size: 12px; color: var(--ink-2); margin: 0 0 10px; }
+.legenda { display: flex; gap: 14px; font-size: 12px; color: var(--ink-2); }
+.legenda i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+.seg button { border: 0; background: transparent; padding: 4px 10px; font-size: 12px; cursor: pointer; color: var(--ink-2); }
+.seg button.on { background: var(--hover); color: var(--ink); font-weight: 600; }
+.vazio { color: var(--ink-2); font-size: 13px; padding: 24px 0; text-align: center; }
+
+svg text { font-family: var(--font); }
+svg .lbl { fill: var(--ink); font-size: 12px; }
+svg .lbl2 { fill: var(--ink-2); font-size: 11px; }
+svg .valor { fill: var(--ink); font-size: 12px; font-variant-numeric: tabular-nums; }
+svg .tick { fill: var(--ink-2); font-size: 11px; font-variant-numeric: tabular-nums; }
+svg .linha-hover { fill: transparent; }
+svg g.linha-bar:hover .linha-hover, svg g.linha-bar.ativo .linha-hover { fill: var(--hover); }
+svg g.clicavel { cursor: pointer; }
+
+.tooltip { position: fixed; pointer-events: none; z-index: 10; background: var(--surface); color: var(--ink); border: 1px solid var(--border);
+  box-shadow: 0 4px 16px rgba(0,0,0,.15); border-radius: 8px; padding: 8px 10px; font-size: 12px; min-width: 180px; display: none; }
+.tooltip .t { font-weight: 600; margin-bottom: 4px; word-break: break-all; }
+.tooltip .r { display: flex; justify-content: space-between; gap: 16px; color: var(--ink-2); }
+.tooltip .r b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+thead th { text-align: left; font-weight: 600; font-size: 12px; color: var(--ink-2); border-bottom: 1px solid var(--axis); padding: 8px; cursor: pointer; user-select: none; white-space: nowrap; }
+thead th.num, td.num { text-align: right; font-variant-numeric: tabular-nums; }
+thead th .seta { opacity: .8; }
+tbody td { padding: 7px 8px; border-bottom: 1px solid var(--grid); }
+tbody tr:hover { background: var(--hover); }
+td.tab { word-break: break-all; }
+td.tab small { color: var(--ink-2); }
+.neg { color: var(--neg); }
+.tabela-rolagem { overflow-x: auto; }
+.rodape-tabela { font-size: 12px; color: var(--ink-2); margin-top: 8px; }
+
+.status { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; white-space: nowrap; }
+.status .ic { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; font-size: 11px; font-weight: 700; color: #fff; }
+.status.crit .ic { background: var(--st-crit); }
+.status.warn .ic { background: var(--st-warn); color: #0b0b0b; }
+.status.down .ic { background: var(--st-down); }
+.status.ok   .ic { background: var(--st-good); }
+
+@media (max-width: 1000px) { .kpis { grid-template-columns: repeat(2, 1fr); } .grade { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div>
+      <h1>Crescimento de tabelas — SQL Server</h1>
+      <div class="meta" id="meta"></div>
+    </div>
+    <div class="acoes">
+      <button class="btn" id="btnCsv" title="Exporta as linhas filtradas">Exportar CSV</button>
+      <button class="btn" id="btnTema" title="Alternar tema claro/escuro">Tema</button>
+    </div>
+  </header>
+
+  <div id="avisos"></div>
+
+  <div class="filtros">
+    <label>Servidor <select id="fServidor"></select></label>
+    <label>Banco <select id="fBanco"></select></label>
+    <label>Buscar tabela <input type="search" id="fBusca" placeholder="ex.: FilaJMS"></label>
+    <label class="chk"><input type="checkbox" id="fAlerta"> Só tabelas em alerta</label>
+    <span class="sep"></span>
+    <label>Limite linhas <input type="number" id="fLimLin" step="50000" min="0"></label>
+    <label>Limite MB <input type="number" id="fLimMB" step="128" min="0"></label>
+    <button class="btn" id="btnLimpar">Limpar filtros</button>
+  </div>
+
+  <section class="kpis" id="kpis"></section>
+
+  <div class="grade">
+    <div class="cartao">
+      <div class="cab">
+        <h2>Top 15 tabelas que mais cresceram</h2>
+        <div class="seg" id="segRank">
+          <button data-v="mb" class="on">Espaço (MB)</button>
+          <button data-v="linhas">Linhas</button>
+        </div>
+      </div>
+      <div class="cab">
+        <p class="desc" id="descTop"></p>
+        <div class="legenda"><span><i style="background:var(--pos)"></i>Cresceu</span><span><i style="background:var(--neg)"></i>Reduziu</span></div>
+      </div>
+      <div id="chartTop"></div>
+    </div>
+    <div class="cartao">
+      <div class="cab"><h2>Crescimento por servidor</h2></div>
+      <p class="desc">Soma do crescimento em espaço reservado. Clique numa barra para filtrar.</p>
+      <div id="chartSrv"></div>
+    </div>
+  </div>
+
+  <div class="cartao" style="margin-bottom:12px">
+    <div class="cab"><h2>Espaço reservado total ao longo do tempo</h2></div>
+    <p class="desc" id="descTend"></p>
+    <div id="chartTend"></div>
+  </div>
+
+  <div class="cartao">
+    <div class="cab"><h2>Detalhe por tabela</h2></div>
+    <p class="desc">Clique no cabeçalho para ordenar. Status: <b>Crítico</b> = crescimento em MB acima do limite · <b>Atenção</b> = crescimento em linhas acima do limite · <b>Reduziu</b> = espaço diminuiu (purge, rebuild, truncate).</p>
+    <div class="tabela-rolagem"><table id="tabela"></table></div>
+    <div class="rodape-tabela" id="rodapeTabela"></div>
+  </div>
+</div>
+
+<div class="tooltip" id="tip"></div>
+
+<script src="dados.js"></script>
+<script>
+(function () {
+  'use strict';
+  const D = window.MONITOR_DADOS;
+  if (!D) { document.body.innerHTML = '<p style="padding:24px">dados.js não encontrado. Rode <b>executar.bat</b> na pasta do projeto.</p>'; return; }
+
+  // ------------------------------------------------------------------ utilitários
+  const $ = id => document.getElementById(id);
+  const nf  = new Intl.NumberFormat('pt-BR');
+  const nf1 = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const sinal = v => v > 0 ? '+' : v < 0 ? '−' : '';
+  const mb   = v => v == null ? '—' : (Math.abs(v) >= 1024 ? nf1.format(Math.abs(v) / 1024) + ' GB' : nf.format(Math.round(Math.abs(v))) + ' MB');
+  const mbS  = v => sinal(v) + mb(v);
+  const linS = v => sinal(v) + nf.format(Math.abs(v));
+  const curto = s => s.split('.')[0];
+  const trunc = (s, n) => s.length > n ? s.slice(0, n - 1) + '…' : s;
+
+  // ------------------------------------------------------------------ estado
+  const est = {
+    servidor: '', banco: '', busca: '', soAlerta: false, rank: 'mb',
+    ord: { col: 'crescMB', dir: -1 },
+    limLin: D.limites.linhas, limMB: D.limites.mb, maxLinhasTabela: 500
+  };
+  const status = r => r.crescMB >= est.limMB ? 'crit' : r.crescLinhas >= est.limLin ? 'warn' : r.crescMB < 0 ? 'down' : 'ok';
+  const STATUS = {
+    crit: { ic: '!', txt: 'Crítico', peso: 3 },
+    warn: { ic: '!', txt: 'Atenção', peso: 2 },
+    down: { ic: '↓', txt: 'Reduziu', peso: 0 },
+    ok:   { ic: '✓', txt: 'Normal',  peso: 1 }
+  };
+  const statusHtml = s => `<span class="status ${s}"><span class="ic">${STATUS[s].ic}</span>${STATUS[s].txt}</span>`;
+
+  function filtrar() {
+    const b = est.busca.toLowerCase();
+    return D.tabelas.filter(r =>
+      (!est.servidor || r.servidor === est.servidor) &&
+      (!est.banco || r.banco === est.banco) &&
+      (!b || (r.schema + '.' + r.tabela).toLowerCase().includes(b)) &&
+      (!est.soAlerta || ['crit', 'warn'].includes(status(r))));
+  }
+
+  // ------------------------------------------------------------------ cabeçalho e avisos
+  function renderMeta() {
+    const base = D.snapshotBase ? `comparado com <b>${esc(D.snapshotBase)}</b>` : '<b>sem coleta anterior para comparar</b>';
+    $('meta').innerHTML = `Coleta: <b>${esc(D.snapshotAtual)}</b> · ${base} · gerado em ${esc(D.geradoEm)}`;
+    let h = '';
+    if (D.origem === 'exemplo')
+      h += `<div class="aviso"><b>Dados de exemplo</b>, transcritos do e-mail de monitoramento. Rode <b>executar.bat</b> para coletar dados reais dos servidores.</div>`;
+    if (!D.snapshotBase && D.origem !== 'exemplo')
+      h += `<div class="aviso">Esta é a primeira coleta. O crescimento aparece a partir da próxima execução.</div>`;
+    if (D.erros && D.erros.length)
+      h += `<div class="aviso erro"><b>${D.erros.length} falha(s) na última coleta</b> — esses servidores/bancos ficaram de fora:<ul>` +
+        D.erros.map(e => `<li>${esc(e.servidor)}${e.banco ? ' / ' + esc(e.banco) : ''}: ${esc(e.mensagem)}</li>`).join('') + '</ul></div>';
+    $('avisos').innerHTML = h;
+  }
+
+  // ------------------------------------------------------------------ filtros
+  function preencherSelects() {
+    const srvs = [...new Set([...(D.servidores || []), ...D.tabelas.map(r => r.servidor)])].sort();
+    $('fServidor').innerHTML = '<option value="">Todos</option>' + srvs.map(s => `<option ${s === est.servidor ? 'selected' : ''}>${esc(s)}</option>`).join('');
+    const bancos = [...new Set(D.tabelas.filter(r => !est.servidor || r.servidor === est.servidor).map(r => r.banco))].sort();
+    if (!bancos.includes(est.banco)) est.banco = '';
+    $('fBanco').innerHTML = '<option value="">Todos</option>' + bancos.map(b => `<option ${b === est.banco ? 'selected' : ''}>${esc(b)}</option>`).join('');
+  }
+
+  // ------------------------------------------------------------------ KPIs
+  function renderKpis(rows) {
+    const crit = rows.filter(r => status(r) === 'crit').length;
+    const warn = rows.filter(r => status(r) === 'warn').length;
+    const cresc = rows.reduce((a, r) => a + Math.max(0, r.crescMB), 0);
+    const liber = rows.reduce((a, r) => a + Math.min(0, r.crescMB), 0);
+    const lin = rows.reduce((a, r) => a + Math.max(0, r.crescLinhas), 0);
+    const somaSrv = {};
+    rows.forEach(r => { somaSrv[r.servidor] = (somaSrv[r.servidor] || 0) + r.crescMB; });
+    const srvs = Object.values(somaSrv).filter(v => v > 0).length;
+    const kpi = (rot, val, sub) => `<div class="kpi"><div class="rot">${rot}</div><div class="val">${val}</div><div class="sub">${sub}</div></div>`;
+    $('kpis').innerHTML =
+      kpi('Tabelas em alerta', nf.format(crit + warn), `${statusHtml('crit')} ${crit} &nbsp; ${statusHtml('warn')} ${warn}`) +
+      kpi('Espaço consumido no período', mb(cresc), liber < 0 ? `${mb(liber)} liberados por outras tabelas` : 'nenhuma tabela reduziu') +
+      kpi('Linhas inseridas no período', nf.format(lin), `em ${nf.format(rows.length)} tabelas listadas`) +
+      kpi('Servidores com crescimento', nf.format(srvs), `de ${nf.format((D.servidores || []).length || srvs)} monitorados`);
+  }
+
+  // ------------------------------------------------------------------ tooltip
+  const tip = $('tip');
+  function mostrarTip(e, html) {
+    tip.innerHTML = html; tip.style.display = 'block';
+    const w = tip.offsetWidth, h = tip.offsetHeight;
+    let x = e.clientX + 14, y = e.clientY + 14;
+    if (x + w > innerWidth - 8) x = e.clientX - w - 14;
+    if (y + h > innerHeight - 8) y = e.clientY - h - 14;
+    tip.style.left = x + 'px'; tip.style.top = y + 'px';
+  }
+  const esconderTip = () => { tip.style.display = 'none'; };
+  const tipLinhas = (titulo, pares) => `<div class="t">${esc(titulo)}</div>` + pares.map(([k, v]) => `<div class="r"><span>${k}</span><b>${v}</b></div>`).join('');
+
+  // ------------------------------------------------------------------ gráfico de barras horizontais (divergente em zero)
+  function barraPath(x, y, w, h, neg) {
+    const r = Math.min(4, w / 2, h / 2);
+    if (w <= 0) return '';
+    return neg
+      ? `M${x + w},${y}H${x + r}Q${x},${y} ${x},${y + r}V${y + h - r}Q${x},${y + h} ${x + r},${y + h}H${x + w}Z`
+      : `M${x},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h - r}Q${x + w},${y + h} ${x + w - r},${y + h}H${x}Z`;
+  }
+
+  function graficoBarras(el, itens, fmt, aoClicar) {
+    if (!itens.length) { el.innerHTML = '<p class="vazio">Nenhum dado para o filtro atual.</p>'; return; }
+    const W = Math.max(320, el.clientWidth), rotW = Math.min(250, Math.round(W * 0.4)), valW = 80, rowH = 28, barH = 16;
+    const H = itens.length * rowH + 4;
+    const vmin = Math.min(0, ...itens.map(i => i.v)), vmax = Math.max(0, ...itens.map(i => i.v));
+    const x0 = rotW + 10, x1 = W - valW, esc_ = v => x0 + (v - vmin) / ((vmax - vmin) || 1) * (x1 - x0), zx = esc_(0);
+    const maxChars = Math.floor(rotW / 6.6);
+    let s = `<svg width="${W}" height="${H}" role="img">`;
+    itens.forEach((it, i) => {
+      const y = i * rowH, by = y + (rowH - barH) / 2, neg = it.v < 0;
+      const xa = esc_(Math.min(0, it.v)), xb = esc_(Math.max(0, it.v));
+      s += `<g class="linha-bar${aoClicar ? ' clicavel' : ''}" data-i="${i}">` +
+        `<rect class="linha-hover" x="0" y="${y}" width="${W}" height="${rowH}" rx="4"/>` +
+        `<text class="lbl" x="${rotW}" y="${y + rowH / 2}" text-anchor="end" dominant-baseline="central">${esc(trunc(it.rot, maxChars - (it.rot2 ? it.rot2.length + 3 : 0)))}` +
+        (it.rot2 ? `<tspan class="lbl2"> · ${esc(it.rot2)}</tspan>` : '') + `</text>` +
+        `<path d="${barraPath(xa, by, Math.max(1, xb - xa), barH, neg)}" fill="var(${neg ? '--neg' : '--pos'})"/>` +
+        `<text class="valor" x="${(neg ? zx : xb) + 6}" y="${y + rowH / 2}" dominant-baseline="central">${fmt(it.v)}</text></g>`;
+    });
+    s += `<line x1="${zx}" x2="${zx}" y1="0" y2="${H}" stroke="var(--axis)"/></svg>`;
+    el.innerHTML = s;
+    el.querySelectorAll('g.linha-bar').forEach(g => {
+      const it = itens[+g.dataset.i];
+      g.addEventListener('mousemove', e => mostrarTip(e, it.tip));
+      g.addEventListener('mouseleave', esconderTip);
+      if (aoClicar) g.addEventListener('click', () => { esconderTip(); aoClicar(it); });
+    });
+  }
+
+  function tipTabela(r) {
+    return tipLinhas(r.schema + '.' + r.tabela, [
+      ['Servidor', esc(r.servidor)], ['Banco', esc(r.banco)],
+      ['Cresc. linhas', linS(r.crescLinhas)], ['Cresc. espaço', mbS(r.crescMB)],
+      ['Tamanho atual', mb(r.reservadoMB)], ['Status', STATUS[status(r)].txt + (r.nova ? ' (tabela nova)' : '')]
+    ]);
+  }
+
+  function renderTop(rows) {
+    const porMB = est.rank === 'mb';
+    const ordenado = [...rows].sort((a, b) => porMB
+      ? Math.abs(b.crescMB) - Math.abs(a.crescMB)
+      : b.crescLinhas - a.crescLinhas).slice(0, 15);
+    $('descTop').textContent = porMB
+      ? 'Ordenado pela variação absoluta de espaço reservado (inclui as que mais reduziram).'
+      : 'Ordenado pela quantidade de linhas inseridas.';
+    graficoBarras($('chartTop'), ordenado.map(r => ({
+      rot: r.tabela, rot2: curto(r.servidor), v: porMB ? r.crescMB : r.crescLinhas, tip: tipTabela(r)
+    })), porMB ? mbS : linS);
+  }
+
+  function renderServidores(rows) {
+    const agg = {};
+    rows.forEach(r => {
+      const a = agg[r.servidor] || (agg[r.servidor] = { mb: 0, lin: 0, n: 0 });
+      a.mb += r.crescMB; a.lin += r.crescLinhas; a.n++;
+    });
+    const itens = Object.entries(agg).sort((a, b) => b[1].mb - a[1].mb).map(([s, a]) => ({
+      rot: curto(s), srv: s, v: a.mb,
+      tip: tipLinhas(s, [['Cresc. espaço', mbS(a.mb)], ['Cresc. linhas', linS(a.lin)], ['Tabelas listadas', nf.format(a.n)]])
+    }));
+    graficoBarras($('chartSrv'), itens, mbS, it => { est.servidor = est.servidor === it.srv ? '' : it.srv; aplicar(); });
+  }
+
+  // ------------------------------------------------------------------ tendência (linha única + crosshair)
+  function renderTendencia() {
+    const el = $('chartTend'), hist = D.historico || [];
+    const pts = hist.map(h => {
+      const v = Object.entries(h.porServidor).reduce((a, [s, mbv]) => a + (!est.servidor || s === est.servidor ? mbv : 0), 0);
+      return { x: h.data, v: v / 1024 };
+    });
+    $('descTend').textContent = (est.servidor ? 'Servidor ' + est.servidor : 'Todos os servidores') + ' · total em GB a cada coleta' + (est.banco ? ' (filtro de banco não se aplica aqui)' : '');
+    if (pts.length < 2) { el.innerHTML = '<p class="vazio">O gráfico aparece a partir da 2ª coleta real (cada execução do executar.bat adiciona um ponto).</p>'; return; }
+
+    const W = Math.max(320, el.clientWidth), H = 220, m = { l: 64, r: 16, t: 12, b: 28 };
+    let lo = Math.min(...pts.map(p => p.v)), hi = Math.max(...pts.map(p => p.v));
+    const pad = (hi - lo) * 0.1 || hi * 0.01 || 1; lo -= pad; hi += pad;
+    const sx = i => m.l + i / (pts.length - 1) * (W - m.l - m.r);
+    const sy = v => m.t + (1 - (v - lo) / (hi - lo)) * (H - m.t - m.b);
+    let s = `<svg width="${W}" height="${H}" role="img">`;
+    for (let k = 0; k <= 4; k++) {
+      const v = lo + (hi - lo) * k / 4, y = sy(v);
+      s += `<line x1="${m.l}" x2="${W - m.r}" y1="${y}" y2="${y}" stroke="var(--grid)"/>` +
+        `<text class="tick" x="${m.l - 8}" y="${y}" text-anchor="end" dominant-baseline="central">${nf1.format(v)}</text>`;
+    }
+    const idxTicks = [...new Set([0, Math.floor((pts.length - 1) / 2), pts.length - 1])];
+    idxTicks.forEach(i => {
+      s += `<text class="tick" x="${sx(i)}" y="${H - 8}" text-anchor="${i === 0 ? 'start' : i === pts.length - 1 ? 'end' : 'middle'}">${esc(pts[i].x.slice(0, 16))}</text>`;
+    });
+    s += `<line x1="${m.l}" x2="${W - m.r}" y1="${H - m.b}" y2="${H - m.b}" stroke="var(--axis)"/>`;
+    s += `<path d="${pts.map((p, i) => (i ? 'L' : 'M') + sx(i) + ',' + sy(p.v)).join('')}" fill="none" stroke="var(--pos)" stroke-width="2" stroke-linejoin="round"/>`;
+    s += `<line id="cruz" y1="${m.t}" y2="${H - m.b}" stroke="var(--axis)" visibility="hidden"/>` +
+      `<circle id="ponto" r="4" fill="var(--pos)" stroke="var(--surface)" stroke-width="2" visibility="hidden"/>` +
+      `<rect id="area" x="${m.l}" y="0" width="${W - m.l - m.r}" height="${H}" fill="transparent"/></svg>`;
+    el.innerHTML = s;
+    const area = el.querySelector('#area'), cruz = el.querySelector('#cruz'), ponto = el.querySelector('#ponto');
+    area.addEventListener('mousemove', e => {
+      const bx = el.querySelector('svg').getBoundingClientRect().left;
+      const i = Math.max(0, Math.min(pts.length - 1, Math.round((e.clientX - bx - m.l) / (W - m.l - m.r) * (pts.length - 1))));
+      const p = pts[i], ant = pts[i - 1];
+      cruz.setAttribute('x1', sx(i)); cruz.setAttribute('x2', sx(i)); cruz.setAttribute('visibility', 'visible');
+      ponto.setAttribute('cx', sx(i)); ponto.setAttribute('cy', sy(p.v)); ponto.setAttribute('visibility', 'visible');
+      mostrarTip(e, tipLinhas(p.x, [['Total reservado', nf1.format(p.v) + ' GB']].concat(ant ? [['vs. coleta anterior', mbS((p.v - ant.v) * 1024)]] : [])));
+    });
+    area.addEventListener('mouseleave', () => { cruz.setAttribute('visibility', 'hidden'); ponto.setAttribute('visibility', 'hidden'); esconderTip(); });
+  }
+
+  // ------------------------------------------------------------------ tabela
+  const COLS = [
+    { k: 'status', t: 'Status', v: r => STATUS[status(r)].peso },
+    { k: 'servidor', t: 'Servidor' },
+    { k: 'banco', t: 'Banco' },
+    { k: 'tabela', t: 'Tabela', v: r => r.schema + '.' + r.tabela },
+    { k: 'crescLinhas', t: 'Cresc. linhas', num: 1 },
+    { k: 'crescMB', t: 'Cresc. espaço', num: 1 },
+    { k: 'linhas', t: 'Linhas (atual)', num: 1 },
+    { k: 'reservadoMB', t: 'Reservado (atual)', num: 1 }
+  ];
+  function renderTabela(rows) {
+    const c = COLS.find(x => x.k === est.ord.col), get = c.v || (r => r[c.k]);
+    const ord = [...rows].sort((a, b) => {
+      const x = get(a), y = get(b);
+      if (x == null) return 1; if (y == null) return -1;
+      return (typeof x === 'string' ? x.localeCompare(y) : x - y) * est.ord.dir;
+    });
+    const vis = ord.slice(0, est.maxLinhasTabela);
+    const th = COLS.map(x => `<th data-k="${x.k}" class="${x.num ? 'num' : ''}">${x.t}${x.k === est.ord.col ? ` <span class="seta">${est.ord.dir < 0 ? '▼' : '▲'}</span>` : ''}</th>`).join('');
+    const tb = vis.map(r => `<tr>
+      <td>${statusHtml(status(r))}</td>
+      <td>${esc(r.servidor)}</td>
+      <td>${esc(r.banco)}</td>
+      <td class="tab"><small>${esc(r.schema)}.</small>${esc(r.tabela)}${r.nova ? ' <small>(nova)</small>' : ''}</td>
+      <td class="num">${linS(r.crescLinhas)}</td>
+      <td class="num${r.crescMB < 0 ? ' neg' : ''}">${mbS(r.crescMB)}</td>
+      <td class="num">${r.linhas == null ? '—' : nf.format(r.linhas)}</td>
+      <td class="num">${mb(r.reservadoMB)}</td></tr>`).join('');
+    $('tabela').innerHTML = `<thead><tr>${th}</tr></thead><tbody>${tb || `<tr><td colspan="8" class="vazio">Nenhuma tabela para o filtro atual.</td></tr>`}</tbody>`;
+    $('rodapeTabela').textContent = rows.length > vis.length
+      ? `Mostrando ${nf.format(vis.length)} de ${nf.format(rows.length)} tabelas — refine os filtros ou exporte o CSV.`
+      : `${nf.format(rows.length)} tabela(s).`;
+    $('tabela').querySelectorAll('th').forEach(h => h.addEventListener('click', () => {
+      const k = h.dataset.k;
+      est.ord = { col: k, dir: est.ord.col === k ? -est.ord.dir : (COLS.find(x => x.k === k).num || k === 'status' ? -1 : 1) };
+      renderTabela(filtrar());
+    }));
+  }
+
+  // ------------------------------------------------------------------ exportação
+  function exportarCsv() {
+    const linhas = [['Status', 'Servidor', 'Banco', 'Schema', 'Tabela', 'CrescLinhas', 'CrescMB', 'LinhasAtual', 'ReservadoMBAtual']]
+      .concat(filtrar().map(r => [STATUS[status(r)].txt, r.servidor, r.banco, r.schema, r.tabela, r.crescLinhas,
+        String(r.crescMB).replace('.', ','), r.linhas == null ? '' : r.linhas, r.reservadoMB == null ? '' : String(r.reservadoMB).replace('.', ',')]));
+    const csv = '﻿' + linhas.map(l => l.map(v => `"${String(v).replace(/"/g, '""')}"`).join(';')).join('\r\n');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    a.download = `crescimento_${(D.snapshotAtual || '').replace(/[: ]/g, '-')}.csv`;
+    a.click(); URL.revokeObjectURL(a.href);
+  }
+
+  // ------------------------------------------------------------------ ligação
+  function aplicar() {
+    preencherSelects();
+    const rows = filtrar();
+    renderKpis(rows); renderTop(rows); renderServidores(rows); renderTendencia(); renderTabela(rows);
+  }
+
+  $('fLimLin').value = est.limLin; $('fLimMB').value = est.limMB;
+  $('fServidor').addEventListener('change', e => { est.servidor = e.target.value; aplicar(); });
+  $('fBanco').addEventListener('change', e => { est.banco = e.target.value; aplicar(); });
+  $('fBusca').addEventListener('input', e => { est.busca = e.target.value.trim(); aplicar(); });
+  $('fAlerta').addEventListener('change', e => { est.soAlerta = e.target.checked; aplicar(); });
+  $('fLimLin').addEventListener('input', e => { est.limLin = +e.target.value || 0; aplicar(); });
+  $('fLimMB').addEventListener('input', e => { est.limMB = +e.target.value || 0; aplicar(); });
+  $('btnLimpar').addEventListener('click', () => {
+    Object.assign(est, { servidor: '', banco: '', busca: '', soAlerta: false, limLin: D.limites.linhas, limMB: D.limites.mb });
+    $('fBusca').value = ''; $('fAlerta').checked = false; $('fLimLin').value = est.limLin; $('fLimMB').value = est.limMB;
+    aplicar();
+  });
+  $('segRank').querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
+    est.rank = b.dataset.v;
+    $('segRank').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+    renderTop(filtrar());
+  }));
+  $('btnCsv').addEventListener('click', exportarCsv);
+
+  const temaSalvo = localStorage.getItem('monitorbd-tema');
+  if (temaSalvo) document.documentElement.dataset.theme = temaSalvo;
+  $('btnTema').addEventListener('click', () => {
+    const escuroAgora = getComputedStyle(document.documentElement).colorScheme.includes('dark');
+    const novo = escuroAgora ? 'light' : 'dark';
+    document.documentElement.dataset.theme = novo; localStorage.setItem('monitorbd-tema', novo);
+  });
+
+  let t; addEventListener('resize', () => { clearTimeout(t); t = setTimeout(aplicar, 150); });
+
+  renderMeta();
+  aplicar();
+})();
+</script>
+</body>
+</html>
