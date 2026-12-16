@@ -12,11 +12,19 @@
   --crit: #dc3c3d; --warn: #fbb315; --good: #0aac23; --sem: #9c9c9c;
   font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
 }
-@media (prefers-color-scheme: dark) { :root {
+/* tema: escolhido no seletor do topo (Automático segue o Windows) */
+:root[data-tema="escuro"] {
+  color-scheme: dark;
+  --page: #0b0b0b; --surface: #191919; --ink: #efefef; --ink-2: #9c9c9c; --grid: #303030; --border: rgba(255,255,255,.10); --hover: rgba(255,255,255,.05);
+  --bar: #338ced; --trilho: #303030;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-tema="claro"]) {
   color-scheme: dark;
   --page: #0b0b0b; --surface: #191919; --ink: #efefef; --ink-2: #9c9c9c; --grid: #303030; --border: rgba(255,255,255,.10); --hover: rgba(255,255,255,.05);
   --bar: #338ced; --trilho: #303030;
 } }
+.topo { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.tema { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--ink-2); margin-top: 4px; }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--page); color: var(--ink); }
 .wrap { max-width: 1280px; margin: 0 auto; padding: 20px 24px 48px; }
@@ -75,6 +83,10 @@ textarea.sql { height: 260px; white-space: pre; font-size: 12px; }
 td.st { white-space: nowrap; } td.st .ic { vertical-align: -4px; margin-right: 4px; }
 .al .oque b { font-weight: 600; } .al .oque small { display: block; color: var(--ink-2); font-size: 12px; }
 .al .acao { color: var(--ink-2); font-size: 12px; }
+.extras { list-style: none; margin: 6px 0 0; padding: 6px 0 0; border-top: 1px dashed var(--grid); }
+.extras li { display: flex; gap: 6px; align-items: flex-start; font-size: 12px; color: var(--ink-2); margin: 3px 0; }
+.extras li b { font-weight: 600; color: var(--ink); }
+.extras .ic { width: 14px; height: 14px; font-size: 9px; margin-top: 1px; }
 .mais { padding: 8px 14px; font-size: 12px; }
 .vazio { color: var(--ink-2); font-size: 13px; padding: 16px; text-align: center; background: var(--surface); border: 1px dashed var(--border); border-radius: 10px; }
 
@@ -115,8 +127,12 @@ textarea { width: 100%; height: 120px; border: 1px solid var(--border); border-r
 </head>
 <body>
 <div class="wrap">
-  <h1>Painel de alertas SQL Server</h1>
-  <div class="meta" id="meta"></div>
+  <div class="topo">
+    <div><h1>Painel de alertas SQL Server</h1><div class="meta" id="meta"></div></div>
+    <div class="tema">Tema
+      <div class="seg" id="fTema"><button data-v="auto" title="Segue o tema do Windows">Automático</button><button data-v="claro">☀ Claro</button><button data-v="escuro">☾ Escuro</button></div>
+    </div>
+  </div>
   <div id="faixa"></div>
 
   <div class="filtros">
@@ -207,7 +223,7 @@ textarea { width: 100%; height: 120px; border: 1px solid var(--border); border-r
   <div class="dlg-cab"><h3 id="dlgTit"></h3><button class="link" id="dlgFechar" style="font-size:14px">✕ fechar</button></div>
   <ol class="passos">
     <li>Copie o script e rode no SSMS conectado em <b id="dlgSrv"></b> (resultado em <b>Grid</b>). <span class="msg">Somente consultas (SELECT): não cria nem altera nada.</span></li>
-    <li>Clique com o botão direito no resultado → <b>Copy with Headers</b> (ou Ctrl+A e Ctrl+Shift+C).</li>
+    <li id="dlgPasso2"></li>
     <li>Cole no campo do passo 3 e clique em <b>Importar resultado</b>.</li>
   </ol>
   <textarea id="sqlTxt" readonly spellcheck="false" class="sql"></textarea>
@@ -217,6 +233,18 @@ textarea { width: 100%; height: 120px; border: 1px solid var(--border); border-r
   <div class="linha"><button class="btn pri" id="btnImpRes">Importar resultado</button><span class="msg" id="msgRes"></span></div>
 </dialog>
 
+<script>
+  // tema (guardado à parte, aplicado antes de desenhar a tela)
+  (function () {
+    const aplicar = t => {
+      if (t === 'claro' || t === 'escuro') document.documentElement.dataset.tema = t; else delete document.documentElement.dataset.tema;
+      document.querySelectorAll('#fTema button').forEach(b => b.classList.toggle('on', b.dataset.v === (t || 'auto')));
+    };
+    let t; try { t = localStorage.getItem('monitorbd-tema') || 'auto'; } catch (e) { t = 'auto'; }
+    aplicar(t);
+    document.querySelectorAll('#fTema button').forEach(b => b.onclick = () => { try { localStorage.setItem('monitorbd-tema', b.dataset.v); } catch (e) {} aplicar(b.dataset.v); });
+  })();
+</script>
 <script src="exemplo-dados.js"></script>
 <script>
 (function () {
@@ -776,7 +804,10 @@ textarea { width: 100%; height: 120px; border: 1px solid var(--border); border-r
 SET NOCOUNT ON;
 `;
   function scriptAutogrowth(srv) {
-    return CAB_SQL('AUTOGROWTH, LIMITE (MAXSIZE) E DISCO DE CADA ARQUIVO', srv, ' (sys.master_files, sys.databases, sys.dm_os_volume_stats)') + `
+    return CAB_SQL('AUTOGROWTH, LIMITE (MAXSIZE) E DISCO DE CADA ARQUIVO', srv, ' (sys.master_files, sys.databases, sys.dm_os_volume_stats)') + consultaAutogrowth(srv);
+  }
+  function consultaAutogrowth(srv) {
+    return `
 SELECT
     ${sqlStr(srv)}                                                   AS servidor,
     d.name                                                          AS banco,
@@ -807,7 +838,11 @@ ORDER BY d.name, mf.type, mf.file_id;
 `;
   }
   function scriptFalta(srv) {
-    return CAB_SQL('O QUE OS E-MAILS NÃO MOSTRAM: ESTADO, RECOVERY, LOG, AG E BACKUPS', srv, ' e em msdb.dbo.backupset (histórico de backup)') + `
+    return CAB_SQL('O QUE OS E-MAILS NÃO MOSTRAM: ESTADO, RECOVERY, LOG, AG, BACKUPS E AUTOGROWTH', srv, ' e em msdb.dbo.backupset (histórico de backup)') + `
+-- O resultado vem em 2 grades: 1ª = bancos (backup, recovery, AG) · 2ª = arquivos (autogrowth).
+-- Copie as duas com "Copy with Headers" e cole uma embaixo da outra no painel.
+
+-------------------------------------------------- 1ª consulta: bancos
 WITH bkp AS (                       -- últimos 35 dias de histórico de backup (msdb)
     SELECT database_name,
            MAX(CASE WHEN type = 'D' THEN backup_finish_date END) AS ultimo_full,
@@ -852,13 +887,18 @@ LEFT JOIN tam AS t  ON t.database_id = d.database_id
 WHERE d.database_id <> 2            -- tempdb
   AND d.source_database_id IS NULL  -- ignora database snapshots
 ORDER BY d.name;
-`;
+
+-------------------------------------------------- 2ª consulta: autogrowth de cada arquivo
+` + consultaAutogrowth(srv);
   }
   let dlgTipo = '';
   function abrirScript(tipo) {
     const srv = S.cfg.srvNome || S.cfg.srv; dlgTipo = tipo;
-    $('dlgTit').textContent = tipo === 'ag' ? 'Script: autogrowth dos arquivos' : 'Script: o que falta no painel (backup, recovery, log, AG)';
+    $('dlgTit').textContent = tipo === 'ag' ? 'Script: autogrowth dos arquivos' : 'Script: o que falta no painel (backup, recovery, log, AG e autogrowth)';
     $('dlgSrv').textContent = srv;
+    $('dlgPasso2').innerHTML = tipo === 'ag'
+      ? 'Clique com o botão direito no resultado → <b>Copy with Headers</b> (ou clique na grade, Ctrl+A e Ctrl+Shift+C).'
+      : 'O resultado vem em <b>2 grades</b> (bancos e autogrowth dos arquivos). Copie a 1ª com <b>Copy with Headers</b> e cole abaixo; depois copie a 2ª e cole <b>embaixo da 1ª</b>, no mesmo campo.';
     $('sqlTxt').value = tipo === 'ag' ? scriptAutogrowth(srv) : scriptFalta(srv);
     $('msgCopia').textContent = ''; $('msgRes').textContent = ''; $('resTxt').value = '';
     $('dlg').showModal(); $('sqlTxt').scrollTop = 0;
@@ -879,13 +919,20 @@ ORDER BY d.name;
     const antes = JSON.stringify(Object.keys(S.recebidos));
     const msg = importarBlocos([{ data: null, assunto: 'Consulta do painel', corpo: txt }], hoje());
     const ok = JSON.stringify(Object.keys(S.recebidos)) !== antes || /Consulta:/.test(msg);
-    $('msgRes').textContent = ok ? msg + ' Pode fechar esta janela.' : 'Não reconheci o resultado. Copie com cabeçalho ("Copy with Headers") o resultado inteiro do script.';
+    const temBancos = /backup e estado/.test(msg), temArqs = /autogrowth dos arquivos/.test(msg);
+    const falta = dlgTipo === 'falta' && ok && !(temBancos && temArqs)
+      ? ` Atenção: faltou a grade de ${temBancos ? 'autogrowth dos arquivos (2ª)' : 'bancos (1ª)'}. Copie e cole também, depois clique em Importar de novo.` : '';
+    $('msgRes').textContent = ok ? msg + (falta || ' Pode fechar esta janela.') : 'Não reconheci o resultado. Copie com cabeçalho ("Copy with Headers") o resultado inteiro do script.';
     $('msgImport').textContent = msg;
   }
 
   // ------------------------------------------------------------------ alertas
+  const normVol = v => { v = String(v || '').trim().toLowerCase().replace(/\//g, '\\'); return v.endsWith('\\') ? v : v + '\\'; };
+  const chaveVol = (srv, vol) => 'vol|' + curto(srv) + '|' + normVol(vol);
   function gerarAlertas() {
-    const A = [], add = (sev, amb, srv, obj, oque, det, acao, ordem) => A.push({ sev, amb, srv, obj, oque, det, acao, ordem: ordem == null ? 999 : ordem });
+    // cada alerta tem a chave do objeto (banco ou disco): no fim, tudo do mesmo objeto vira UMA linha
+    const A = [], add = (sev, amb, srv, obj, oque, det, acao, ordem, k) =>
+      A.push({ sev, amb, srv, obj, oque, det, acao, ordem: ordem == null ? 999 : ordem, k: k || 'db|' + chave(srv, obj) });
     const T = taxas(), volMax = {};
 
     fotos('volume').forEach(v => {
@@ -893,7 +940,7 @@ ORDER BY d.name;
       const crit = v.pct >= 98 || (v.free != null && v.free < 1);
       if (crit || v.pct >= 95)
         add(crit ? 'crit' : 'warn', v.amb, v.srv, `Disco ${v.vol}`, `Disco ${pctTxt(v.pct)} usado`, `${gbG(v.free)} livres de ${gbG(v.total)}`,
-          'Liberar espaço, expandir o volume ou mover arquivos.', 100 - v.pct);
+          'Liberar espaço, expandir o volume ou mover arquivos.', 100 - v.pct, chaveVol(v.srv, v.vol));
     });
 
     fotos('dbOcup').forEach(r => {
@@ -947,19 +994,28 @@ ORDER BY d.name;
     const logPct = {}; fotos('logSpace').forEach(r => logPct[chave(r.srv, r.db)] = r.pct);
     const probAg = {};
     problemasArquivos(fotos('coletaAg'), ocup, logPct).forEach(({ r, p }) => {
-      const k = chave(r.srv, r.db) + '|' + p.cod, x = probAg[k] || (probAg[k] = { r, p, arqs: [] });
-      x.arqs.push(r.arquivo); if (p.sev === 'crit') x.p = p;
+      // "não cabe no disco" é problema do DISCO: junta na linha do disco (a mesma do e-mail de volume)
+      const k = p.cod === 'disco' ? chaveVol(r.srv, r.vol) + '|disco' : chave(r.srv, r.db) + '|' + p.cod;
+      const x = probAg[k] || (probAg[k] = { r, p, arqs: [] });
+      x.arqs.push(p.cod === 'disco' ? `${r.arquivo} (${r.db}, +${gb(r.prox)})` : r.arquivo); if (p.sev === 'crit') x.p = p;
     });
     Object.values(probAg).forEach(({ r, p, arqs }) => {
       if (p.cod === 'pct' && pctPorDb[chave(r.srv, r.db)]) return;   // já veio pelo e-mail
-      add(p.sev, r.amb, r.srv, r.db, p.titulo, `${arqs.length > 1 ? arqs.length + ' arquivos: ' : 'arquivo '}${arqs.slice(0, 4).join(', ')}${arqs.length > 4 ? '…' : ''} · ${p.det}`, p.acao, p.ordem);
+      const lst = `${arqs.slice(0, 4).join(', ')}${arqs.length > 4 ? '…' : ''}`;
+      if (p.cod === 'disco')
+        add(p.sev, r.amb, r.srv, `Disco ${r.vol}`, p.titulo, `${arqs.length} arquivo(s) não conseguem crescer: ${lst} · ${gb(r.dLivre)} livres`, p.acao, p.ordem, chaveVol(r.srv, r.vol));
+      else add(p.sev, r.amb, r.srv, r.db, p.titulo, `${arqs.length > 1 ? arqs.length + ' arquivos: ' : 'arquivo '}${lst} · ${p.det}`, p.acao, p.ordem);
     });
     // ---- consulta de backup e estado (por banco)
     problemasBancos(fotos('coletaExtra')).forEach(({ r, p }) => add(p.sev, r.amb, r.srv, r.db, p.titulo, p.det, p.acao, p.ordem));
     Object.values(pctPorDb).forEach(r => add('warn', r.amb, r.srv, r.db, 'Autogrowth em % ativo', `arquivos: ${r.arqs.join(', ')}`, 'Trocar para crescimento fixo em MB.', 90));
 
-    const ps = { crit: 0, warn: 1 };
-    return A.filter(a => casa(a.srv, a.obj)).sort((a, b) => ps[a.sev] - ps[b.sev] || ORDEM_AMB[a.amb] - ORDEM_AMB[b.amb] || a.ordem - b.ordem);
+    const ps = { crit: 0, warn: 1 }, ordena = (a, b) => ps[a.sev] - ps[b.sev] || a.ordem - b.ordem;
+    // junta por objeto: o mais grave vira o título da linha; os demais aparecem embaixo como complemento
+    const grupos = new Map();
+    A.filter(a => casa(a.srv, a.obj)).forEach(a => { if (!grupos.has(a.k)) grupos.set(a.k, []); grupos.get(a.k).push(a); });
+    return [...grupos.values()].map(g => { g.sort(ordena); return { ...g[0], extras: g.slice(1) }; })
+      .sort((a, b) => ps[a.sev] - ps[b.sev] || ORDEM_AMB[a.amb] - ORDEM_AMB[b.amb] || a.ordem - b.ordem);
   }
 
   // ------------------------------------------------------------------ desenho
@@ -988,7 +1044,7 @@ ORDER BY d.name;
         <span class="msg">Consulta de autogrowth: ${st(cAg)} · Consulta do que falta: ${st(cEx)}</span>
         <span style="flex:1"></span>
         <button class="btn pri" data-script="ag" title="Gera um SELECT para ver autogrowth, MAXSIZE e disco de cada arquivo">📋 Script de autogrowth</button>
-        <button class="btn pri" data-script="falta" title="Gera um SELECT para ver backups, recovery, log, AG e estado dos bancos">📋 Script do que falta</button>
+        <button class="btn pri" data-script="falta" title="Gera SELECTs para ver backups, recovery, log, AG, estado dos bancos e autogrowth dos arquivos">📋 Script do que falta</button>
         <button class="btn" id="btnFechaSrv" title="Voltar a ver todos os servidores (ou Esc, ou clicar de novo no item)">✕ ver todos</button></div>`;
       $('barraSrv').querySelectorAll('[data-script]').forEach(b => b.onclick = () => abrirScript(b.dataset.script));
       $('btnFechaSrv').onclick = () => { S.cfg.srv = ''; S.cfg.srvNome = ''; salvar(); render(); };
@@ -1014,7 +1070,8 @@ ORDER BY d.name;
     const id = 'alertas', lim = verTodos.has(id) ? alertas.length : 15;
     $('alertas').innerHTML = alertas.length ? `<div class="alertas">${alertas.slice(0, lim).map(a => `<div class="al ${a.sev}"${attrSrv(a.srv)}>${ic(a.sev)}
         <div class="onde">${esc(a.obj)} ${badge(a.amb)}${srvHtml(a.srv)}</div>
-        <div class="oque"><b>${esc(a.oque)}</b><small>${esc(a.det)}</small></div>
+        <div class="oque"><b>${esc(a.oque)}</b><small>${esc(a.det)}</small>${a.extras && a.extras.length ? `<ul class="extras">${a.extras.map(x =>
+          `<li title="${esc(x.acao)}">${ic(x.sev)}<span><b>${esc(x.oque)}</b> · ${esc(x.det)}</span></li>`).join('')}</ul>` : ''}</div>
         <div class="acao">${esc(a.acao)}</div></div>`).join('')}${maisBtn(id, alertas.length, 15)}</div>`
       : `<div class="vazio">${rec.length ? ic('ok') + ' Nenhum alerta para o filtro atual.' : 'Importe os e-mails para ver os alertas.'}</div>`;
 
