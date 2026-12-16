@@ -3,292 +3,358 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Painel DBA — espaço e crescimento</title>
+<title>Painel de alertas SQL Server</title>
 <style>
 :root {
   color-scheme: light;
   --page: #f9f9f9; --surface: #fff; --ink: #191919; --ink-2: #666; --grid: #e7e7e7; --border: rgba(11,11,11,.10); --hover: rgba(11,11,11,.04);
-  --usado: #257de0; --prox: #9dc8f7; --livre: #e7e7e7;
+  --bar: #257de0; --trilho: #e7e7e7;
   --crit: #dc3c3d; --warn: #fbb315; --good: #0aac23; --sem: #9c9c9c;
   font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 @media (prefers-color-scheme: dark) { :root {
   color-scheme: dark;
   --page: #0b0b0b; --surface: #191919; --ink: #efefef; --ink-2: #9c9c9c; --grid: #303030; --border: rgba(255,255,255,.10); --hover: rgba(255,255,255,.05);
-  --usado: #338ced; --prox: #1b64be; --livre: #303030;
+  --bar: #338ced; --trilho: #303030;
 } }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--page); color: var(--ink); }
-.wrap { max-width: 1200px; margin: 0 auto; padding: 20px 24px 48px; }
+.wrap { max-width: 1280px; margin: 0 auto; padding: 20px 24px 48px; }
 h1 { font-size: 20px; margin: 0 0 2px; }
-h2 { font-size: 15px; margin: 28px 0 8px; display: flex; align-items: baseline; gap: 10px; }
+h2 { font-size: 15px; margin: 26px 0 8px; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
 h2 small { font-weight: 400; color: var(--ink-2); font-size: 12px; }
 .meta { color: var(--ink-2); font-size: 13px; }
-button, input, textarea { font: inherit; color: inherit; }
+button, input, textarea, select { font: inherit; color: inherit; }
 .btn { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 6px 12px; cursor: pointer; display: inline-block; }
 .btn:hover { background: var(--hover); }
-.btn.pri { background: var(--usado); color: #fff; border-color: transparent; }
-.link { background: none; border: 0; padding: 0; color: var(--usado); cursor: pointer; font-size: 12px; }
+.btn.pri { background: var(--bar); color: #fff; border-color: transparent; }
+.link { background: none; border: 0; padding: 0; color: var(--bar); cursor: pointer; font-size: 12px; }
+.faixa { border: 1px solid var(--border); border-left: 4px solid var(--bar); background: var(--surface); border-radius: 8px; padding: 10px 14px; margin: 14px 0 0; font-size: 13px; }
 
-.faixa { border: 1px solid var(--border); border-left: 4px solid var(--warn); background: var(--surface); border-radius: 8px; padding: 10px 14px; margin: 14px 0; font-size: 13px; display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+/* filtros */
+.filtros { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; margin-top: 14px; font-size: 13px; }
+.filtros select, .filtros input { border: 1px solid var(--border); border-radius: 6px; padding: 5px 8px; background: var(--page); }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+.seg button { border: 0; background: transparent; padding: 5px 11px; cursor: pointer; color: var(--ink-2); font-size: 13px; }
+.seg button.on { background: var(--hover); color: var(--ink); font-weight: 600; box-shadow: inset 0 -2px 0 var(--bar); }
 
-/* resumo */
-.resumo { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 16px; }
+/* números */
+.resumo { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-top: 14px; }
 .num { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; }
 .num .v { font-size: 28px; font-weight: 650; line-height: 1.1; display: flex; align-items: center; gap: 8px; }
 .num .r { font-size: 12px; color: var(--ink-2); }
 
 /* status */
-.st { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; white-space: nowrap; }
 .ic { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; font-style: normal; font-size: 11px; font-weight: 700; color: #fff; flex: none; }
-.ic.crit { background: var(--crit); } .ic.warn { background: var(--warn); color: #0b0b0b; } .ic.ok { background: var(--good); } .ic.sem { background: var(--sem); }
+.ic.crit { background: var(--crit); } .ic.warn { background: var(--warn); color: #0b0b0b; } .ic.ok { background: var(--good); } .ic.sem, .ic.pq { background: var(--sem); }
+.amb { display: inline-block; font-size: 10px; font-weight: 600; letter-spacing: .03em; padding: 0 5px; border-radius: 4px; border: 1px solid var(--border); color: var(--ink-2); vertical-align: 1px; }
+.amb.p { color: var(--ink); border-color: var(--ink-2); }
 
 /* alertas */
 .alertas { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
-.al { display: grid; grid-template-columns: 22px minmax(170px, 230px) 1fr minmax(180px, 300px); gap: 12px; padding: 9px 14px; border-bottom: 1px solid var(--grid); align-items: start; font-size: 13px; }
+.al { display: grid; grid-template-columns: 22px minmax(190px, 260px) 1fr minmax(180px, 290px); gap: 12px; padding: 9px 14px; border-bottom: 1px solid var(--grid); align-items: start; font-size: 13px; }
 .al:last-child { border-bottom: 0; }
 .al.crit { box-shadow: inset 3px 0 0 var(--crit); }
-.al .onde { word-break: break-all; } .al .onde small { display: block; color: var(--ink-2); font-size: 11px; }
+.al .onde { word-break: break-all; }
+/* servidor em destaque + clique para filtrar */
+.srv { display: block; font-size: 13px; color: var(--ink-2); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.srv b, .it .nm .srv b { font-size: 14px; font-weight: 700; color: var(--ink); text-transform: uppercase; letter-spacing: .02em; }
+[data-srv] { cursor: pointer; }
+.al[data-srv]:hover, .it[data-srv]:hover, tr[data-srv]:hover td { background: var(--hover); }
+.it[data-srv] { margin: 0 -14px; padding-left: 14px; padding-right: 14px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; background: var(--bar); color: #fff; border: 0; border-radius: 14px; padding: 4px 10px; font-size: 12px; font-weight: 600; cursor: pointer; }
+.chip:hover { filter: brightness(1.1); }
 .al .oque b { font-weight: 600; } .al .oque small { display: block; color: var(--ink-2); font-size: 12px; }
 .al .acao { color: var(--ink-2); font-size: 12px; }
 .mais { padding: 8px 14px; font-size: 12px; }
 .vazio { color: var(--ink-2); font-size: 13px; padding: 16px; text-align: center; background: var(--surface); border: 1px dashed var(--border); border-radius: 10px; }
-.vazio.bom { border-style: solid; display: flex; gap: 8px; align-items: center; justify-content: center; color: var(--ink); }
+
+/* listas com barra */
+.dois { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.lista { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 6px 14px; }
+.it { display: grid; grid-template-columns: minmax(0, 1fr) 110px 120px; gap: 10px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--grid); font-size: 12px; }
+.it:last-child { border-bottom: 0; }
+.it .nm { display: flex; gap: 6px; align-items: flex-start; min-width: 0; }
+.it .nm span { min-width: 0; overflow: hidden; }
+.it .nm b { font-weight: 600; font-size: 13px; word-break: break-all; }
+.it .nm small { display: block; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.it .br { height: 8px; background: var(--trilho); border-radius: 4px; overflow: hidden; }
+.it .br div { height: 100%; background: var(--bar); border-radius: 0 4px 4px 0; }
+.it .vl { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+.it .vl small { display: block; font-weight: 400; color: var(--ink-2); }
 
 /* tabelas */
-table { width: 100%; border-collapse: collapse; font-size: 13px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
-th { text-align: left; font-size: 12px; color: var(--ink-2); font-weight: 600; padding: 8px 10px; border-bottom: 1px solid var(--grid); white-space: nowrap; }
-td { padding: 7px 10px; border-bottom: 1px solid var(--grid); vertical-align: middle; }
+table { width: 100%; border-collapse: collapse; font-size: 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+th { text-align: left; color: var(--ink-2); font-weight: 600; padding: 7px 10px; border-bottom: 1px solid var(--grid); white-space: nowrap; }
+td { padding: 6px 10px; border-bottom: 1px solid var(--grid); }
 td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 tr.click { cursor: pointer; } tr.click:hover td { background: var(--hover); }
+tr.det td { background: var(--page); }
 td small { color: var(--ink-2); }
-tr.det td { background: var(--page); padding: 8px 14px 12px; }
-tr.det table { font-size: 12px; }
-.mini { display: flex; height: 8px; min-width: 120px; border-radius: 4px; overflow: hidden; background: var(--livre); gap: 2px; }
-.mini span { display: block; height: 100%; }
-.leg { display: flex; gap: 14px; font-size: 12px; color: var(--ink-2); margin: 0 0 8px; flex-wrap: wrap; }
-.leg i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
-.dois { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-.dois h2 { margin-top: 28px; }
 
-/* top tabelas */
-.top { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; }
-.top .l { display: grid; grid-template-columns: minmax(120px, 45%) 1fr 64px; gap: 10px; align-items: center; padding: 3px 0; font-size: 12px; }
-.top .l .nm { text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.top .l .nm small { color: var(--ink-2); }
-.top .l .b { height: 12px; background: var(--usado); border-radius: 0 4px 4px 0; min-width: 2px; }
-.top .l .v { font-variant-numeric: tabular-nums; }
-
-/* importação */
-details.dados { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; margin-top: 28px; }
-details.dados summary { cursor: pointer; font-weight: 600; }
-.passos { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 12px; }
-.passos h3 { font-size: 13px; margin: 0 0 4px; }
-.passos p { font-size: 12px; color: var(--ink-2); margin: 0 0 6px; }
-textarea { width: 100%; height: 130px; border: 1px solid var(--border); border-radius: 8px; background: var(--page); padding: 8px; font: 12px/1.4 Consolas, monospace; resize: vertical; }
+details.bloco { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; margin-top: 16px; }
+details.bloco summary { cursor: pointer; font-weight: 600; }
+details.bloco > div { margin-top: 10px; }
+textarea { width: 100%; height: 120px; border: 1px solid var(--border); border-radius: 8px; background: var(--page); padding: 8px; font: 12px/1.4 Consolas, monospace; resize: vertical; }
 .linha { display: flex; gap: 8px; align-items: center; margin-top: 6px; flex-wrap: wrap; font-size: 12px; }
 .linha input { border: 1px solid var(--border); border-radius: 6px; padding: 4px 6px; background: var(--page); }
 .msg { font-size: 12px; color: var(--ink-2); }
-.nota { font-size: 12px; color: var(--ink-2); margin-top: 6px; }
-@media (max-width: 900px) { .resumo { grid-template-columns: 1fr 1fr; } .dois, .passos { grid-template-columns: 1fr; } .al { grid-template-columns: 22px 1fr; } .al .oque, .al .acao { grid-column: 2; } }
+.nota { font-size: 12px; color: var(--ink-2); margin-top: 8px; }
+.drop { border: 2px dashed var(--border); border-radius: 10px; padding: 18px; text-align: center; color: var(--ink-2); font-size: 13px; }
+@media (max-width: 1000px) { .resumo { grid-template-columns: repeat(2, 1fr); } .dois { grid-template-columns: 1fr; } .al { grid-template-columns: 22px 1fr; } .al .oque, .al .acao { grid-column: 2; } }
 </style>
 </head>
 <body>
 <div class="wrap">
-  <h1>Painel DBA — espaço e crescimento</h1>
+  <h1>Painel de alertas SQL Server</h1>
   <div class="meta" id="meta"></div>
   <div id="faixa"></div>
 
+  <div class="filtros">
+    <span>Ambiente</span>
+    <div class="seg" id="fAmb">
+      <button data-v="">Todos</button><button data-v="p">Produção</button><button data-v="h">Homologação</button><button data-v="d">Desenvolvimento</button>
+    </div>
+    <span>Empresa</span> <select id="fEmp"></select>
+    <input type="search" id="fBusca" placeholder="Buscar servidor ou banco" style="width:220px">
+    <span id="fSrv"></span>
+    <span style="flex:1"></span>
+    <button class="btn pri" id="btnAbrirImport">Importar e-mails</button>
+  </div>
+
   <div class="resumo" id="resumo"></div>
 
-  <h2>Ação necessária <small>o que fazer primeiro, do mais grave para o menos grave</small></h2>
+  <h2>Ação necessária <small>do mais grave para o menos grave · produção primeiro</small></h2>
   <div id="alertas"></div>
 
-  <h2>Previsão de lotação <small>clique no banco para ver os arquivos</small></h2>
-  <div class="leg"><span><i style="background:var(--usado)"></i>Usado</span><span><i style="background:var(--prox)"></i>Consumo previsto em 30 dias</span><span><i style="background:var(--livre);outline:1px solid var(--border)"></i>Livre (inclui o que ainda pode crescer)</span></div>
-  <div id="previsao"></div>
-
   <div class="dois">
-    <div>
-      <h2>Discos <small>menos espaço livre primeiro</small></h2>
-      <div id="discos"></div>
-    </div>
-    <div>
-      <h2>Tabelas que mais cresceram <small>último e-mail</small></h2>
-      <div class="top" id="top"></div>
-    </div>
+    <div><h2>Discos mais cheios <small>e-mail [space]-[volume]</small></h2><div id="lDiscos"></div></div>
+    <div><h2>Bancos mais cheios <small>e-mail [space.db]-[ocup] · previsão quando há crescimento</small></h2><div id="lBancos"></div></div>
+  </div>
+  <div class="dois">
+    <div><h2>Crescimento de bancos <small>último dia · [space.db]-[growth]</small></h2><div id="lCrescDb"></div></div>
+    <div><h2>Tabelas que mais cresceram <small>último dia · [space.tb]-[growth]</small></h2><div id="lCrescTb"></div></div>
+  </div>
+  <div class="dois">
+    <div><h2>Log de transações <small>[space.lg] e alertas de threshold</small></h2><div id="lLog"></div></div>
+    <div><h2>Autogrowth <small>[database]-[autogrowth]</small></h2><div id="lAuto"></div></div>
   </div>
 
-  <div id="secOutros" hidden>
-    <h2>Outros alertas recebidos <small>e-mails de formato ainda sem regra própria · clique para ver</small></h2>
-    <div id="outros"></div>
-  </div>
+  <details class="bloco"><summary>Maiores tabelas <small class="msg">([space.tb]-[ocup])</small></summary><div id="lMaiores"></div></details>
 
-  <details class="dados" id="painelDados">
-    <summary>Importar dados (coleta SQL / e-mails) · regras · backup</summary>
-    <div class="passos">
-      <div>
-        <h3>1. Coleta (script coleta-dba.sql)</h3>
-        <p>Rode o <b>coleta-dba.sql</b> no SSMS → botão direito no resultado → <i>Copy with Headers</i> → cole aqui. Pode ser um servidor por vez: só os servidores colados são atualizados.</p>
-        <textarea id="txtColeta" placeholder="servidor&#9;banco&#9;data_coleta&#9;recovery&#9;log_reuse_wait&#9;..."></textarea>
-        <div class="linha"><button class="btn pri" id="btnColeta">Importar coleta</button> <span class="msg" id="msgColeta"></span></div>
+  <details class="bloco" id="painelImport">
+    <summary>Importar e-mails · e-mails importados · backup</summary>
+    <div>
+      <div class="drop" id="drop">Arraste aqui os e-mails (<b>.txt</b> ou <b>.eml</b>, vários de uma vez) ou
+        <label class="link" style="font-size:13px">clique para escolher<input type="file" id="fileIn" accept=".txt,.eml" multiple hidden></label>.
+        <div class="msg" style="margin-top:6px">Data usada quando o arquivo não informa: <input type="date" id="dtPadrao" style="border:1px solid var(--border);border-radius:6px;padding:2px 6px;background:var(--page)"></div>
       </div>
-      <div>
-        <h3>2. E-mails de crescimento</h3>
-        <p><b>Arquivos:</b> selecione ou arraste vários <b>.eml</b> de uma vez (cada um é um dia), ou um <b>.txt</b> do Outlook clássico (<i>Arquivo → Salvar Como → Somente Texto</i>). <b>Um só:</b> Ctrl+A no e-mail, copie e cole abaixo.</p>
-        <div class="linha" style="margin:0 0 6px">Assunto contém <input type="text" id="fAssunto" placeholder="(opcional)" style="width:170px">
-          <label class="btn">Carregar .eml / .txt<input type="file" id="fileTxt" accept=".eml,.txt" multiple hidden></label></div>
-        <div class="msg" id="msgArq"></div>
-        <textarea id="txtEmail" style="height:90px" placeholder="dw.prd.sql.hdi.br  PortalWeb  dbo  DbFrequenciaDiaSin4  7906458  1287"></textarea>
-        <div class="linha">Data <input type="date" id="dtEmail"> <button class="btn pri" id="btnEmail">Importar e-mail</button> <span class="msg" id="msgEmail"></span></div>
+      <div class="msg" id="msgImport" style="margin-top:8px"></div>
+      <details style="margin-top:10px"><summary class="msg" style="cursor:pointer">Ou colar o texto de um e-mail</summary>
+        <div class="linha">Assunto (se não estiver no texto) <input type="text" id="assuntoColado" style="width:360px" placeholder="[hdi]-[sql]-[psh]-[p]-[space.db]-[ocup]-[all]"></div>
+        <textarea id="txtColado" placeholder="Cole aqui o conteúdo do e-mail"></textarea>
+        <div class="linha"><button class="btn pri" id="btnColar">Importar texto</button></div>
+      </details>
+
+      <h2>E-mails importados <small>o painel usa sempre a versão mais recente de cada assunto</small></h2>
+      <div id="tRecebidos"></div>
+      <div id="secOutros"></div>
+
+      <div class="linha" style="margin-top:14px">
+        <button class="btn" id="btnExport">Salvar backup</button>
+        <label class="btn">Restaurar backup<input type="file" id="fileBkp" accept=".json" hidden></label>
+        <button class="btn" id="btnZerar">Apagar tudo</button>
       </div>
-    </div>
-    <div class="linha" style="margin-top:14px">
-      Crítico se lotar em até <input type="number" id="cfgCrit" min="1" style="width:56px"> dias · Atenção até <input type="number" id="cfgAten" min="1" style="width:56px"> dias
-      <span style="flex:1"></span>
-      <button class="btn" id="btnExport">Salvar backup</button>
-      <label class="btn">Restaurar backup<input type="file" id="fileImport" accept=".json" hidden></label>
-      <button class="btn" id="btnZerar">Apagar tudo</button>
-    </div>
-    <div class="nota" id="historico"></div>
-    <div class="nota"><b>Regras dos alertas:</b>
-      ⛔ arquivo ≥ 90% cheio que não consegue crescer (autogrowth desligado, MAXSIZE atingido ou próximo incremento maior que o disco livre) ·
-      ⛔ disco com &lt; 10% livre · ⛔ lota dentro do prazo crítico ·
-      ⚠️ arquivo ≥ 75% cheio sem conseguir crescer · ⚠️ log ≥ 80% usado · ⚠️ disco &lt; 20% livre · ⚠️ arquivo ≥ 90% do MAXSIZE ·
-      ⚠️ autogrowth em % (arquivo ≥ 1 GB) · ⚠️ recovery FULL sem backup de log há &gt; 24h · ⚠️ sem backup full há &gt; 8 dias · ⚠️ coleta com mais de 2 dias.
+      <div class="nota"><b>Regras dos alertas</b> —
+        <b>Discos:</b> ⛔ ≥ 98% usado ou &lt; 1 GB livre · ⚠️ ≥ 95%.
+        <b>Bancos:</b> ⛔ ≥ 98% ocupado, ou ≥ 95% com disco do servidor ≥ 95%, ou espaço interno acaba em ≤ 7 dias · ⚠️ ≥ 95% ou acaba em ≤ 30 dias.
+        Bancos com menos de 1 GB alocado não entram na lista de ação (ocupação alta é normal, o autogrowth resolve), exceto ⚠️ quando o disco do servidor está ≥ 95%.
+        <b>Clique</b> em qualquer item para ver só aquele servidor; clique de novo, no ✕ ou Esc para voltar.
+        <b>Log:</b> ⛔ ≥ 90% · ⚠️ ≥ 70%.
+        <b>Crescimento:</b> ⚠️ banco cresceu ≥ 5% num dia ou ≥ 3x a média dos dias anteriores · ⚠️ tabela cresceu ≥ 10 GB num dia.
+        <b>Autogrowth:</b> ⚠️ crescimento em % ativo.
+      </div>
     </div>
   </details>
 </div>
 
+<script src="exemplo-dados.js"></script>
 <script>
 (function () {
   'use strict';
-  const CHAVE = 'monitorbd-dba-v2';
+  const CHAVE = 'monitorbd-alertas-v3';
   const $ = id => document.getElementById(id);
   const nf = new Intl.NumberFormat('pt-BR');
   const nf1 = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const gb = mb => mb == null || isNaN(mb) ? '—' : Math.abs(mb) >= 1048576 ? nf1.format(mb / 1048576) + ' TB' : Math.abs(mb) >= 1024 ? nf1.format(mb / 1024) + ' GB' : nf.format(Math.round(mb)) + ' MB';
-  const pct = v => nf.format(Math.round(v * 100)) + '%';
+  const gbG = g => g == null ? '—' : gb(g * 1024);           // volumes vêm em GB
+  const pctTxt = v => v == null ? '—' : nf1.format(v) + '%';
   const pad = n => String(n).padStart(2, '0');
   const fmtData = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
   const hoje = () => fmtData(new Date());
-  const agoraTxt = () => { const d = new Date(); return `${fmtData(d)} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
-  const paraDate = s => new Date(s.length > 10 ? s.replace(' ', 'T') : s + 'T00:00');
   const diaUTC = s => Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10));
   const difDias = (a, b) => (diaUTC(b) - diaUTC(a)) / 864e5;
-  const dataBR = s => paraDate(s).toLocaleDateString('pt-BR');
-  const dataHoraBR = s => paraDate(s).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
-  const horasDesde = s => (Date.now() - paraDate(s).getTime()) / 36e5;
-  const curto = s => String(s).toLowerCase().split('.')[0];
-  const chave = (srv, db) => curto(srv) + '|' + String(db).toLowerCase();
-  const ic = s => `<i class="ic ${s}">${{ crit: '!', warn: '!', ok: '✓', sem: '?' }[s]}</i>`;
-  const ROTULO = { crit: 'Crítico', warn: 'Atenção', ok: 'OK', sem: 'Sem previsão' };
-  const st = s => `<span class="st">${ic(s)}${ROTULO[s]}</span>`;
-  const REUSO = {
-    LOG_BACKUP: 'aguardando backup de log', ACTIVE_TRANSACTION: 'transação aberta há muito tempo', REPLICATION: 'replicação atrasada',
-    AVAILABILITY_REPLICA: 'réplica do AG atrasada', ACTIVE_BACKUP_OR_RESTORE: 'backup/restore em andamento', DATABASE_MIRRORING: 'espelhamento atrasado',
-    CHECKPOINT: 'aguardando checkpoint', OLDEST_PAGE: 'oldest page (indirect checkpoint)', XTP_CHECKPOINT: 'checkpoint In-Memory OLTP'
-  };
+  const dataBR = s => s ? new Date(diaUTC(s)).toLocaleDateString('pt-BR', { timeZone: 'UTC' }) : '—';
+  const curto = s => String(s || '').toLowerCase().split('.')[0];           // dw.prd.sql.hdi.br = DW
+  const chave = (srv, db) => curto(srv) + '|' + String(db || '').toLowerCase();
+  const ic = s => `<i class="ic ${s}">${{ crit: '!', warn: '!', ok: '✓', sem: '?', pq: 'i' }[s]}</i>`;
+  const AMB = { p: 'PRD', h: 'HML', d: 'DEV', '?': '?' };
+  const ORDEM_AMB = { p: 0, h: 1, d: 2, '?': 3 };
+  const badge = a => `<span class="amb ${a}" title="${{ p: 'Produção', h: 'Homologação', d: 'Desenvolvimento', '?': 'Ambiente não identificado' }[a] || ''}">${AMB[a] || '?'}</span>`;
   function numero(s) {
     s = String(s == null ? '' : s).trim().replace(/\s/g, '');
     if (s === '' || /^null$/i.test(s)) return null;
-    if (s.includes(',') && s.includes('.')) s = s.replace(/\./g, '').replace(',', '.'); else s = s.replace(',', '.');
+    if (s.includes(',') && s.includes('.')) s = s.replace(/,/g, ''); else s = s.replace(',', '.');
     const n = parseFloat(s); return isNaN(n) ? null : n;
   }
 
-  // ------------------------------------------------------------------ estado (guardado neste navegador)
-  // arquivos: última coleta por servidor · capac: histórico diário por banco (para calcular crescimento real)
-  // emails: crescimento por tabela · emailsDb: crescimento por banco · outros: e-mails de formato não reconhecido
-  const novo = () => ({ emails: {}, emailsDb: {}, outros: {}, arquivos: {}, capac: {}, nomes: {}, cfg: { crit: 7, aten: 30, assunto: '' }, exemplo: false });
+  // ------------------------------------------------------------------ estado (fica neste navegador)
+  // snap: última versão de cada e-mail "foto" (ocupação, volume, log...) · cresc: e-mails de crescimento por dia
+  // hist: ocupação de cada banco por dia (para calcular crescimento real) · recebidos: controle das importações
+  const novo = () => ({ snap: {}, cresc: {}, hist: {}, outros: {}, recebidos: {}, cfg: { amb: '', empresa: '', busca: '' } });
   let S;
   try { S = JSON.parse(localStorage.getItem(CHAVE)); } catch (e) { S = null; }
   if (S) S = Object.assign(novo(), S);
-  const salvar = () => { try { localStorage.setItem(CHAVE, JSON.stringify(S)); } catch (e) { alert('Não foi possível salvar no navegador (espaço cheio?). Faça "Salvar backup".'); } };
-  const nomear = (k, srv, db) => { if (!S.nomes[k] || srv.length > S.nomes[k].servidor.length) S.nomes[k] = { servidor: srv, banco: db }; };
+  const salvar = () => { try { localStorage.setItem(CHAVE, JSON.stringify(S)); } catch (e) { alert('Não foi possível salvar no navegador (espaço cheio?). Use "Salvar backup".'); } };
 
-  // ------------------------------------------------------------------ análise de um arquivo
-  function analisar(f) {
-    const usado = f.usado == null ? f.tamanho : f.usado;            // sem acesso: assume cheio
-    const uso = f.tamanho ? usado / f.tamanho : 1;
-    const temMax = f.max != null && f.max >= 0;
-    let trava = null;
-    if (f.cTipo === 'DESLIGADO') trava = 'autogrowth desligado';
-    else if (temMax && f.tamanho >= f.max - 1) trava = `MAXSIZE atingido (${gb(f.max)})`;
-    else if (f.inc > f.discoLivre) trava = `próximo crescimento (${gb(f.inc)}) maior que o disco livre (${gb(f.discoLivre)})`;
-    const podeCrescer = trava ? 0 : Math.max(0, Math.min(temMax ? f.max - f.tamanho : Infinity, f.discoLivre));
-    return { usado, uso, trava, podeCrescer, livreInterno: Math.max(0, f.tamanho - usado), pctMax: temMax && f.max > 0 ? f.tamanho / f.max : 0 };
-  }
-  // espaço que o banco ainda tem para dados: livre dentro dos arquivos + quanto ainda podem crescer
-  // (arquivos no mesmo disco não podem somar mais do que o disco livre)
-  function espacoDados(arqs) {
-    const dados = arqs.filter(f => f.tipo === 'DADOS'), vol = {};
-    let usado = 0, livre = 0;
-    dados.forEach(f => {
-      const a = analisar(f); usado += a.usado; livre += a.livreInterno;
-      const v = vol[f.volume] || (vol[f.volume] = { pode: 0, disco: f.discoLivre }); v.pode += a.podeCrescer;
-    });
-    Object.values(vol).forEach(v => { livre += Math.min(v.pode, v.disco); });
-    return { usado, disponivel: livre };
+  // ------------------------------------------------------------------ assunto → empresa e ambiente
+  // [hdi]-[sql]-[psh]-[p]-[space.db]-[ocup]-[all]  →  empresa hdi, ambiente p
+  function metaAssunto(assunto, srv) {
+    const t = [...String(assunto || '').matchAll(/\[([^\]]+)\]/g)].map(m => m[1].trim().toLowerCase());
+    let empresa = t[0] && t[0] !== 'sql' ? t[0] : '?';
+    let amb = t.find(x => /^[dhp]$/.test(x)) || '';
+    if (!amb) amb = /\.prd\./i.test(srv || '') || t.some(x => /\.prd\./.test(x)) ? 'p' : /\.(hml|hom)\./i.test(srv || '') ? 'h' : '?';
+    if (empresa === '?' && /hdi/i.test(assunto || '')) empresa = 'hdi';
+    return { empresa, amb };
   }
 
-  // ------------------------------------------------------------------ leitura da coleta (Copy with Headers do SSMS)
-  function lerColeta(txt) {
-    const linhas = txt.split(/\r?\n/).filter(l => l.trim());
-    if (!linhas.length) return [];
-    const sep = linhas[0].includes('\t') ? '\t' : ';';
-    const cab = linhas[0].split(sep).map(c => c.trim().toLowerCase());
-    const i = n => cab.indexOf(n);
-    if (i('banco') < 0 || i('arquivo') < 0) return null;
-    return linhas.slice(1).map(l => {
-      const c = l.split(sep).map(x => x.trim());
-      const g = n => (i(n) < 0 ? '' : c[i(n)] || ''), nn = n => numero(g(n));
-      const dt = n => { const v = g(n); return /^\d{4}-\d{2}-\d{2}/.test(v) ? v.slice(0, 16) : null; };
-      const max = nn('max_mb');
-      return {
-        servidor: g('servidor') || g('server name'), banco: g('banco'), data: dt('data_coleta') || agoraTxt(),
-        recovery: g('recovery').toUpperCase(), reuso: g('log_reuse_wait').toUpperCase(), ag: g('em_ag').toUpperCase() === 'SIM',
-        ultFull: dt('ultimo_full'), ultLog: dt('ultimo_log'), arquivo: g('arquivo'), tipo: g('tipo').toUpperCase() === 'LOG' ? 'LOG' : 'DADOS',
-        volume: g('volume'), tamanho: nn('tamanho_mb') || 0, usado: nn('usado_mb'), cTipo: g('crescimento_tipo').toUpperCase(),
-        cValor: nn('crescimento_valor') || 0, inc: nn('proximo_incremento_mb') || 0, max: max == null ? -1 : max,
-        discoTotal: nn('disco_total_mb') || 0, discoLivre: nn('disco_livre_mb') || 0
-      };
-    }).filter(r => r.servidor && r.banco && r.arquivo && r.banco.toLowerCase() !== 'banco');
+  // ------------------------------------------------------------------ leitor genérico de tabelas de texto
+  const ehTraco = l => /^\s*-{3,}(\s+-{3,})*\s*$/.test(l);
+  const ehNum = t => /^-?(\d+([.,]\d+)?|[.,]\d+)$/.test(t);
+  function ajustarLinha(tk, n) {
+    if (tk.length <= n) return tk;
+    let run = 0; for (let i = tk.length - 1; i >= 0 && ehNum(tk[i]) && run < n - 1; i--) run++;
+    const textCols = n - run, fim = tk.length - run;
+    return [...tk.slice(0, textCols - 1), tk.slice(textCols - 1, fim).join(' '), ...tk.slice(fim)];
   }
-  function importarColeta(rows) {
-    const porSrv = {};
-    rows.forEach(r => (porSrv[curto(r.servidor)] = porSrv[curto(r.servidor)] || []).push(r));
-    Object.entries(porSrv).forEach(([k, rs]) => {
-      const data = rs.map(r => r.data).sort().pop();
-      S.arquivos[k] = { servidor: rs[0].servidor, data, rows: rs };
-      const porDb = {};
-      rs.forEach(r => (porDb[r.banco] = porDb[r.banco] || []).push(r));
-      Object.entries(porDb).forEach(([db, arqs]) => {
-        const kb = chave(rs[0].servidor, db), e = espacoDados(arqs), dia = data.slice(0, 10);
-        nomear(kb, rs[0].servidor, db);
-        const h = (S.capac[kb] = (S.capac[kb] || []).filter(x => x.data !== dia));
-        h.push({ data: dia, usado: e.usado, disponivel: e.disponivel });
-        h.sort((a, b) => a.data.localeCompare(b.data));
-        if (h.length > 120) h.splice(0, h.length - 120);
-      });
-    });
-    return Object.keys(porSrv).length;
+  function extrairTabelas(txt) {
+    const L = txt.replace(/ /g, ' ').split(/\r?\n/).map(l => l.replace(/\s+$/, ''));
+    const tabs = [];
+    for (let i = 0; i < L.length; i++) {
+      if (!ehTraco(L[i])) continue;
+      let j = i, n = 0;
+      while (j < L.length && ehTraco(L[j])) { n += L[j].trim().split(/\s+/).length; j++; }
+      // cabeçalho: linhas acima dos tracinhos (pode estar quebrado em 2), sem passar do nº de colunas
+      let cols = [], k = i - 1;
+      while (k >= 0 && L[k].trim() && !/^order by/i.test(L[k].trim()) && !ehTraco(L[k])) {
+        const tk = L[k].trim().split(/\s+/);
+        if (cols.length && cols.length + tk.length > n) break;
+        cols = tk.concat(cols); k--;
+        if (cols.length >= n) break;
+      }
+      if (!n) n = cols.length;
+      if (cols.length !== n) cols = Array.from({ length: n }, (_, x) => cols[x] || `COL${x + 1}`);
+      while (j < L.length && !L[j].trim()) j++;
+      const rows = []; let buf = [];
+      for (; j < L.length; j++) {
+        const t = L[j].trim();
+        if (!t || ehTraco(L[j]) || /^order by/i.test(t) || /^\(\d+ (rows?|linhas?) /i.test(t)) break;
+        buf = buf.concat(t.split(/\s+/));
+        if (buf.length >= n) { rows.push(ajustarLinha(buf, n)); buf = []; }
+      }
+      if (cols.length && rows.length) tabs.push({ cols: cols.map(c => c.toUpperCase()), rows });
+      i = j - 1;
+    }
+    return tabs;
   }
 
-  // ------------------------------------------------------------------ leitura dos e-mails
-  function lerEmail(txt) {
-    const num = /^-?\d+(?:[.,]\d+)?$/, mapa = new Map();
-    txt.split(/\r?\n/).forEach(l => {
-      const t = l.trim().split(/\s+/);
-      if (t.length < 6 || RE_CAB.test(l.trim())) return;
-      const a = t[t.length - 2], b = t[t.length - 1];
-      if (!num.test(a) || !num.test(b) || !/[a-z]/i.test(t[0])) return;
-      const r = { servidor: t[0], banco: t[1], schema: t[2], tabela: t.slice(3, -2).join(' '), linhas: +a.replace(',', '.'), mb: +b.replace(',', '.') };
-      const k = [r.servidor, r.banco, r.schema, r.tabela].join('|').toLowerCase();
-      if (!mapa.has(k)) mapa.set(k, r);
-    });
-    return [...mapa.values()];
+  // ------------------------------------------------------------------ formatos conhecidos (pelas colunas)
+  const TIPOS = {
+    dbOcup: 'Ocupação de bancos', volume: 'Volumes (discos)', logSpace: 'Ocupação de log', logThreshold: 'Log acima do limite',
+    dbGrowth: 'Crescimento de bancos', tbGrowth: 'Crescimento de tabelas', tbOcup: 'Maiores tabelas',
+    autogrowth: 'Autogrowth', autogrowthPct: 'Autogrowth em %', outro: 'Formato não reconhecido'
+  };
+  function tipoTabela(c) {
+    const t = n => c.includes(n);
+    if (t('TABLE.NAME') && t('RESERVED(GROWTH.MB)')) return 'tbGrowth';
+    if (t('TABLE.NAME') && t('RESERVED(MB)')) return 'tbOcup';
+    if (t('GROWTH(MB)')) return 'dbGrowth';
+    if (t('USED(%)') && t('FREE(MB)')) return 'dbOcup';
+    if (t('VOLUME') && t('FREE')) return 'volume';
+    if (t('DBNAME') && t('PCT(%)')) return 'logSpace';
+    if (t('DBNAME') && t('USED(%)')) return 'logThreshold';
+    if (t('SEGMENT.NAME')) return 'autogrowth';
+    if (t('AUTOGROWTH(%)')) return 'autogrowthPct';
+    return 'outro';
   }
+  function normalizar(tipo, cols, r) {
+    const g = (...ns) => { for (const n of ns) { const i = cols.indexOf(n); if (i >= 0) return r[i] || ''; } return ''; };
+    const n = (...ns) => numero(g(...ns));
+    const srv = g('SERVERNAME', 'SERVER.NAME'), db = g('DATABASE.NAME', 'DBNAME');
+    switch (tipo) {
+      case 'dbOcup': return { srv, db, total: n('TOTAL(MB)'), used: n('USED(MB)'), free: n('FREE(MB)'), pct: n('USED(%)') };
+      case 'volume': return { srv, vol: g('VOLUME'), total: n('TOTAL'), free: n('FREE'), pct: n('PCT') };
+      case 'logSpace': return { srv, db, total: n('TOTAL'), used: n('USED'), free: n('FREE'), pct: n('PCT(%)') };
+      case 'logThreshold': return { srv, db, total: n('SIZE(MB)'), used: n('USED(MB)'), pct: n('USED(%)') };
+      case 'dbGrowth': return { srv, db, total: n('TOTAL(MB)'), cresc: n('GROWTH(MB)'), pct: n('GROWTH(%)') };
+      case 'tbGrowth': return { srv, db, schema: g('SCHEMA.NAME'), tabela: g('TABLE.NAME'), linhas: n('ROWS(GROWTH)'), mb: n('RESERVED(GROWTH.MB)') };
+      case 'tbOcup': return { srv, db, schema: g('SCHEMA.NAME'), tabela: g('TABLE.NAME'), linhas: n('ROWS'), mb: n('RESERVED(MB)') };
+      case 'autogrowth': return { srv, db, arquivo: g('LOGICAL.NAME'), seg: g('SEGMENT.NAME') };
+      case 'autogrowthPct': return { srv, db, arquivo: g('LOGICAL.FILENAME'), status: g('AUTOGROWTH(%)') };
+    }
+  }
+  const idLinha = r => [curto(r.srv), r.db, r.schema, r.tabela, r.vol, r.arquivo].join('|').toLowerCase();
+
+  // ------------------------------------------------------------------ importação
+  function processarEmail(b, dataPadrao) {
+    const d = b.data || dataPadrao, assunto = b.assunto || '(sem assunto)', res = {};
+    const porTipo = {};
+    extrairTabelas(b.corpo).forEach(t => {
+      const tipo = tipoTabela(t.cols);
+      if (tipo === 'outro') {
+        S.outros[d + '|' + assunto + '|' + t.cols.join(',')] = { data: d, assunto, cols: t.cols, rows: t.rows.slice(0, 500) };
+        res.outro = (res.outro || 0) + t.rows.length; return;
+      }
+      const m = porTipo[tipo] || (porTipo[tipo] = new Map());   // o mesmo tipo pode vir em 2 tabelas (ex.: ORDER BY linhas / MB)
+      t.rows.map(r => normalizar(tipo, t.cols, r)).filter(r => r.srv).forEach(r => m.set(idLinha(r), r));
+    });
+    Object.entries(porTipo).forEach(([tipo, m]) => {
+      const rows = [...m.values()], meta = metaAssunto(assunto, rows[0] && rows[0].srv);
+      const grupo = tipo + '|' + assunto.toLowerCase();
+      if (tipo === 'dbGrowth' || tipo === 'tbGrowth') {
+        const g = S.cresc[grupo] || (S.cresc[grupo] = { tipo, assunto, ...meta, dias: {} });
+        g.dias[d] = rows;
+        const ds = Object.keys(g.dias).sort(); ds.slice(0, -60).forEach(x => delete g.dias[x]);
+      } else {
+        const atual = S.snap[grupo];
+        if (!atual || atual.data <= d) S.snap[grupo] = { tipo, assunto, ...meta, data: d, rows };
+        if (tipo === 'dbOcup') rows.forEach(r => {
+          if (r.used == null) return;
+          const k = chave(r.srv, r.db), h = (S.hist[k] = (S.hist[k] || []).filter(x => x.data !== d));
+          h.push({ data: d, used: r.used }); h.sort((a, c) => a.data.localeCompare(c.data));
+          if (h.length > 90) h.splice(0, h.length - 90);
+        });
+      }
+      const ant = S.recebidos[grupo];
+      S.recebidos[grupo] = { tipo, assunto, ...meta, data: ant && ant.data > d ? ant.data : d, linhas: rows.length };
+      res[tipo] = (res[tipo] || 0) + rows.length;
+    });
+    return res;
+  }
+  function importarBlocos(lista, dataPadrao) {
+    const tot = {}; let lidos = 0, vazios = 0;
+    lista.forEach(b => {
+      const r = processarEmail(b, dataPadrao);
+      if (!Object.keys(r).length) { vazios++; return; }
+      lidos++; Object.entries(r).forEach(([t, n]) => tot[t] = (tot[t] || 0) + n);
+    });
+    salvar(); render();
+    const partes = Object.entries(tot).map(([t, n]) => `${TIPOS[t]}: ${nf.format(n)}`);
+    return `${lidos} e-mail(s) importado(s)` + (partes.length ? ` — ${partes.join(' · ')}` : '') + (vazios ? ` · ${vazios} sem tabela reconhecida` : '') + '.';
+  }
+
+  // texto colado ou .txt: e-mails do Outlook (com "De:/Enviado em:") ou um e-mail só (1ª linha = [assunto])
   const MESES = { janeiro: 1, fevereiro: 2, 'março': 3, marco: 3, abril: 4, maio: 5, junho: 6, julho: 7, agosto: 8, setembro: 9, outubro: 10, novembro: 11, dezembro: 12,
     january: 1, february: 2, march: 3, april: 4, may: 5, june: 6, july: 7, august: 8, september: 9, october: 10, november: 11, december: 12 };
   const iso = (a, m, d) => `${a}-${pad(m)}-${pad(d)}`;
@@ -314,127 +380,32 @@ textarea { width: 100%; height: 130px; border: 1px solid var(--border); border-r
     const campo = (b, re) => { const l = b.cab.find(x => re.test(x)); return l ? l.slice(l.indexOf(':') + 1).trim() : ''; };
     return blocos.map(b => ({ data: lerDataCabecalho(campo(b, RE_ENVIO)), assunto: campo(b, RE_ASSUNTO), corpo: b.corpo.join('\n') }));
   }
-  function sairDoExemplo() { if (S.exemplo) { const a = $('fAssunto').value; S = novo(); S.cfg.assunto = a; } }
-  // texto colado ou .txt do Outlook → lista de e-mails (com cabeçalho quando houver)
-  function blocosDeTexto(txt) {
+  function blocosDeTexto(txt, nomeArquivo, assuntoPadrao) {
     const blocos = separarEmails(txt);
-    return blocos.length ? blocos.map(b => Object.assign(b, { temCab: true })) : [{ data: null, assunto: '', corpo: txt, temCab: false }];
+    if (blocos.length) return blocos;
+    const primeira = txt.split(/\r?\n/).map(l => l.trim()).find(Boolean) || '';
+    const assunto = /^\[.+\]/.test(primeira) ? primeira
+      : nomeArquivo ? nomeArquivo.replace(/\.(txt|eml)$/i, '').replace(/^[0-9a-f]{8}-/i, '') : (assuntoPadrao || '');
+    return [{ data: null, assunto, corpo: txt }];
   }
-  function importarTexto(txt, dataPadrao) { return importarBlocos(blocosDeTexto(txt), dataPadrao); }
-  // ------------------------------------------------------------------ leitor genérico de tabelas de texto
-  // Formato do Database Mail / sqlcmd: linha(s) de cabeçalho, linha(s) de "-----", linhas de dados.
-  // Junta cabeçalhos e linhas que o e-mail quebrou em duas.
-  const ehTraco = l => /^\s*-{3,}(\s+-{3,})*\s*$/.test(l);
-  const ehNum = t => /^-?(\d+([.,]\d+)?|[.,]\d+)$/.test(t);
-  function ajustarLinha(tk, n) {
-    if (tk.length <= n) return tk;
-    let run = 0; for (let i = tk.length - 1; i >= 0 && ehNum(tk[i]) && run < n - 1; i--) run++;
-    const textCols = n - run, fim = tk.length - run;   // tokens excedentes vão para a última coluna de texto
-    return [...tk.slice(0, textCols - 1), tk.slice(textCols - 1, fim).join(' '), ...tk.slice(fim)];
-  }
-  function extrairTabelas(txt) {
-    const L = txt.replace(/ /g, ' ').split(/\r?\n/).map(l => l.replace(/\s+$/, ''));
-    const tabs = [];
-    for (let i = 0; i < L.length; i++) {
-      if (!ehTraco(L[i])) continue;
-      let j = i, n = 0;
-      while (j < L.length && ehTraco(L[j])) { n += L[j].trim().split(/\s+/).length; j++; }
-      const cab = []; let k = i - 1;
-      while (k >= 0 && L[k].trim() && !/^order by/i.test(L[k].trim()) && !ehTraco(L[k])) cab.unshift(L[k].trim()), k--;
-      let cols = cab.join(' ').split(/\s+/).filter(Boolean);
-      if (!n) n = cols.length;
-      if (cols.length !== n) cols = Array.from({ length: n }, (_, x) => cols[x] || `COL${x + 1}`);
-      while (j < L.length && !L[j].trim()) j++;
-      const rows = []; let buf = [];
-      for (; j < L.length; j++) {
-        const t = L[j].trim();
-        if (!t || ehTraco(L[j]) || /^order by/i.test(t) || /^\(\d+ (rows?|linhas?) /i.test(t)) break;
-        buf = buf.concat(t.split(/\s+/));
-        if (buf.length >= n) { rows.push(ajustarLinha(buf, n)); buf = []; }
-      }
-      if (cols.length && rows.length) tabs.push({ cols: cols.map(c => c.toUpperCase()), rows });
-      i = j - 1;
-    }
-    return tabs;
-  }
-  function tipoTabela(t) {
-    const tem = n => t.cols.includes(n);
-    if (tem('TABLE.NAME') && t.cols.some(c => c.startsWith('RESERVED'))) return 'tabelas';
-    if (tem('DATABASE.NAME') && tem('TOTAL(MB)') && tem('GROWTH(MB)')) return 'bancos';
-    return 'outro';
-  }
-  function processarEmail(b, d) {
-    const res = { tabelas: 0, bancos: 0, outro: 0 };
-    let tabs = extrairTabelas(b.corpo);
-    if (!tabs.length) {   // sem linha de "-----" (ex.: texto colado à mão): tenta o formato de tabelas
-      const ls = lerEmail(b.corpo);
-      if (ls.length) { S.emails[d] = mesclar(S.emails[d], ls, r => [r.servidor, r.banco, r.schema, r.tabela]); res.tabelas = ls.length; }
-      return res;
-    }
-    tabs.forEach(t => {
-      const ix = n => t.cols.indexOf(n), v = (r, n) => r[ix(n)];
-      const tipo = tipoTabela(t);
-      if (tipo === 'tabelas') {
-        const cRes = t.cols.findIndex(c => c.startsWith('RESERVED')), cRows = t.cols.findIndex(c => c.startsWith('ROWS'));
-        const ls = t.rows.map(r => ({ servidor: v(r, 'SERVERNAME'), banco: v(r, 'DATABASE.NAME'), schema: v(r, 'SCHEMA.NAME') || '', tabela: v(r, 'TABLE.NAME'),
-          linhas: numero(r[cRows]) || 0, mb: numero(r[cRes]) })).filter(r => r.servidor && r.banco && r.mb != null);
-        S.emails[d] = mesclar(S.emails[d], ls, r => [r.servidor, r.banco, r.schema, r.tabela]); res.tabelas += ls.length;
-      } else if (tipo === 'bancos') {
-        const ls = t.rows.map(r => ({ servidor: v(r, 'SERVERNAME'), banco: v(r, 'DATABASE.NAME'), total: numero(v(r, 'TOTAL(MB)')),
-          cresc: numero(v(r, 'GROWTH(MB)')), pct: numero(v(r, 'GROWTH(%)')) })).filter(r => r.servidor && r.banco && r.cresc != null);
-        S.emailsDb[d] = mesclar(S.emailsDb[d], ls, r => [r.servidor, r.banco]); res.bancos += ls.length;
-      } else {
-        const id = d + '|' + (b.assunto || 'sem assunto') + '|' + t.cols.join(',');
-        S.outros[id] = { data: d, assunto: b.assunto || '(sem assunto)', cols: t.cols, rows: t.rows.slice(0, 500) };
-        res.outro += t.rows.length;
-      }
-    });
-    const ids = Object.keys(S.outros).sort((a, c) => S.outros[c].data.localeCompare(S.outros[a].data));
-    ids.slice(80).forEach(id => delete S.outros[id]);   // guarda só os 80 mais recentes
-    return res;
-  }
-  function mesclar(atual, novos, chaveFn) {   // reimportar o mesmo e-mail não duplica
-    const m = new Map((atual || []).map(r => [chaveFn(r).join('|').toLowerCase(), r]));
-    novos.forEach(r => m.set(chaveFn(r).join('|').toLowerCase(), r));
-    return [...m.values()];
+  async function lerArquivoTexto(f) {
+    const b = new Uint8Array(await f.arrayBuffer());
+    if (b[0] === 0xFF && b[1] === 0xFE) return new TextDecoder('utf-16le').decode(b);
+    if (b[0] === 0xFE && b[1] === 0xFF) return new TextDecoder('utf-16be').decode(b);
+    try { return new TextDecoder('utf-8', { fatal: true }).decode(b); } catch (e) { return new TextDecoder('windows-1252').decode(b); }
   }
 
-  function importarBlocos(lista, dataPadrao) {
-    const filtro = $('fAssunto').value.trim().toLowerCase();
-    const r = { dias: new Set(), fora: 0, semTab: 0, semData: 0, tabelas: 0, bancos: 0, outro: 0 }, comCab = lista.filter(b => b.temCab).length;
-    lista.forEach(b => {
-      if (filtro && b.temCab && !b.assunto.toLowerCase().includes(filtro)) { r.fora++; return; }
-      const d = b.data || dataPadrao;
-      const temAlgo = extrairTabelas(b.corpo).length || lerEmail(b.corpo).length;
-      if (!temAlgo) { r.semTab++; return; }
-      sairDoExemplo();
-      if (!b.data && b.temCab) r.semData++;
-      const x = processarEmail(b, d);
-      r.tabelas += x.tabelas; r.bancos += x.bancos; r.outro += x.outro; r.dias.add(d);
-    });
-    if (r.dias.size) { salvar(); render(); }
-    const ds = [...r.dias].sort(), tipos = [];
-    if (r.tabelas) tipos.push(`${r.tabelas} linhas de crescimento de tabelas`);
-    if (r.bancos) tipos.push(`${r.bancos} de crescimento de bancos`);
-    if (r.outro) tipos.push(`${r.outro} de outros formatos (ver "Outros alertas")`);
-    return (ds.length ? `${ds.length} dia(s) importado(s) (${dataBR(ds[0])} a ${dataBR(ds[ds.length - 1])}): ${tipos.join(', ')}.` : 'Nenhuma tabela reconhecida no e-mail.') +
-      (comCab ? ` ${comCab} e-mail(s) lido(s)` : '') + (r.fora ? ` · ${r.fora} fora do filtro de assunto` : '') +
-      (r.semTab ? ` · ${r.semTab} sem tabela` : '') + (r.semData ? ` · ${r.semData} sem data (usada a data escolhida)` : '');
-  }
-
-  // ------------------------------------------------------------------ leitura de .eml (MIME)
+  // .eml (MIME): cabeçalho Date/Subject, partes texto/HTML, base64/quoted-printable, anexos de texto
   const binStr = u8 => { let s = ''; for (let i = 0; i < u8.length; i += 8192) s += String.fromCharCode.apply(null, u8.subarray(i, i + 8192)); return s; };
   const paraBytes = s => { const u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i) & 255; return u; };
   const decodCharset = (bin, cs) => { try { return new TextDecoder((cs || 'utf-8').trim()).decode(paraBytes(bin)); } catch (e) { return new TextDecoder('utf-8').decode(paraBytes(bin)); } };
   const qp = s => s.replace(/=\r?\n/g, '').replace(/=([0-9A-F]{2})/gi, (m, h) => String.fromCharCode(parseInt(h, 16)));
   const b64 = s => { try { return atob(s.replace(/[^A-Za-z0-9+/=]/g, '')); } catch (e) { return ''; } };
   const parametro = (v, n) => { const m = (v || '').match(new RegExp(';\\s*' + n + '\\s*=\\s*"?([^";\\r\\n]+)"?', 'i')); return m ? m[1].trim() : null; };
-  // "=?utf-8?Q?Crescimento_de_tabelas?=" → "Crescimento de tabelas"
   const palavrasMime = s => (s || '').replace(/\?=\s+=\?/g, '?==?')
     .replace(/=\?([^?]+)\?([bq])\?([^?]*)\?=/gi, (m, cs, e, t) => decodCharset(e.toLowerCase() === 'b' ? b64(t) : qp(t.replace(/_/g, ' ')), cs));
   function cabecalhoMime(raw) {
-    const m = raw.match(/\r?\n\r?\n/), i = m ? m.index : raw.length;
-    const h = {};
+    const m = raw.match(/\r?\n\r?\n/), i = m ? m.index : raw.length, h = {};
     raw.slice(0, i).replace(/\r?\n[ \t]+/g, ' ').split(/\r?\n/).forEach(l => {
       const p = l.indexOf(':'); if (p <= 0) return;
       const k = l.slice(0, p).trim().toLowerCase(); if (!(k in h)) h[k] = l.slice(p + 1).trim();
@@ -448,13 +419,13 @@ textarea { width: 100%; height: 130px; border: 1px solid var(--border); border-r
       corpo.split('--' + fr).slice(1).forEach(p => { if (!p.startsWith('--')) partesMime(p.replace(/^\r?\n/, ''), saida); });
       return;
     }
-    if (ct.startsWith('message/rfc822')) { partesMime(corpo, saida); return; }   // e-mail encaminhado como anexo
+    if (ct.startsWith('message/rfc822')) { partesMime(corpo, saida); return; }
     if (!ct.startsWith('text/')) return;
     const cte = (h['content-transfer-encoding'] || '').toLowerCase();
     const bin = cte === 'base64' ? b64(corpo) : cte === 'quoted-printable' ? qp(corpo) : corpo;
     saida.push({ html: ct.startsWith('text/html'), txt: decodCharset(bin, parametro(h['content-type'], 'charset')) });
   }
-  function htmlParaTexto(html) {   // tabelas HTML viram linhas com colunas separadas por TAB
+  function htmlParaTexto(html) {
     const doc = new DOMParser().parseFromString(html, 'text/html');
     doc.querySelectorAll('style,script,head').forEach(e => e.remove());
     doc.querySelectorAll('br').forEach(e => e.replaceWith('\n'));
@@ -466,377 +437,270 @@ textarea { width: 100%; height: 130px; border: 1px solid var(--border); border-r
     const raw = binStr(u8), { h } = cabecalhoMime(raw), partes = [];
     partesMime(raw, partes);
     const textos = partes.filter(p => !p.html);
-    // usa as partes texto; se só houver HTML, converte. (anexos .txt/.csv também são lidos)
     const corpo = (textos.length ? textos.map(p => p.txt) : partes.map(p => htmlParaTexto(p.txt))).join('\n');
     const dt = h.date ? new Date(h.date.replace(/\s*\([^)]*\)\s*$/, '')) : null;
-    return { data: dt && !isNaN(dt) ? fmtData(dt) : null, assunto: palavrasMime(h.subject), corpo, temCab: true };
+    return { data: dt && !isNaN(dt) ? fmtData(dt) : null, assunto: palavrasMime(h.subject), corpo };
   }
-  async function lerArquivo(f) {
-    const b = new Uint8Array(await f.arrayBuffer());
-    if (b[0] === 0xFF && b[1] === 0xFE) return new TextDecoder('utf-16le').decode(b);
-    if (b[0] === 0xFE && b[1] === 0xFF) return new TextDecoder('utf-16be').decode(b);
-    try { return new TextDecoder('utf-8', { fatal: true }).decode(b); } catch (e) { return new TextDecoder('windows-1252').decode(b); }
-  }
-
-  // ------------------------------------------------------------------ cálculo: bancos, previsão e alertas
-  function calcular() {
-    const datas = Object.keys(S.emails).sort(), nd = datas.length, somaEmail = {};
-    datas.forEach(d => S.emails[d].forEach(r => { const k = chave(r.servidor, r.banco); somaEmail[k] = (somaEmail[k] || 0) + r.mb; nomear(k, r.servidor, r.banco); }));
-
-    // e-mail de crescimento por BANCO (TOTAL/GROWTH): mais fiel que a soma das tabelas
-    const datasDb = Object.keys(S.emailsDb).sort(), ndb = datasDb.length, somaDb = {}, totalDb = {};
-    datasDb.forEach(d => S.emailsDb[d].forEach(r => {
-      const k = chave(r.servidor, r.banco); somaDb[k] = (somaDb[k] || 0) + r.cresc; totalDb[k] = r.total; nomear(k, r.servidor, r.banco);
-    }));
-
-    const arqPorDb = {};
-    Object.values(S.arquivos).forEach(s => s.rows.forEach(r => { const k = chave(s.servidor, r.banco); (arqPorDb[k] = arqPorDb[k] || []).push(r); }));
-
-    const chaves = new Set([...Object.keys(somaEmail), ...Object.keys(somaDb), ...Object.keys(arqPorDb)]);
-    const bancos = [...chaves].map(k => {
-      const arqs = arqPorDb[k] || [], hist = (S.capac[k] || []);
-      let taxa = null, fonte = '';
-      if (hist.length >= 2 && difDias(hist[0].data, hist[hist.length - 1].data) >= 1) {
-        const a = hist[0], b = hist[hist.length - 1];
-        taxa = (b.usado - a.usado) / difDias(a.data, b.data); fonte = `real (${hist.length} coletas)`;
-      } else if (k in somaDb) { taxa = somaDb[k] / ndb; fonte = `e-mail de bancos (${ndb} dia${ndb > 1 ? 's' : ''})`; }
-      else if (nd) { taxa = (somaEmail[k] || 0) / nd; fonte = `e-mail de tabelas (${nd} dia${nd > 1 ? 's' : ''}) · mínimo`; }
-      let usado = null, disp = null, dias = null, status = 'sem', coleta = null;
-      if (arqs.length) {
-        const e = espacoDados(arqs); coleta = arqs[0].data;
-        const passou = Math.max(0, difDias(coleta.slice(0, 10), hoje())), cresceu = Math.max(0, taxa || 0) * passou;
-        usado = e.usado + cresceu; disp = e.disponivel - cresceu;
-        if (taxa != null) {
-          dias = disp <= 0 ? 0 : taxa > 0 ? disp / taxa : Infinity;
-          status = dias <= S.cfg.crit ? 'crit' : dias <= S.cfg.aten ? 'warn' : 'ok';
-        }
-      }
-      return { k, ...S.nomes[k], arqs, taxa, fonte, usado, disp, dias, status, coleta, totalEmail: totalDb[k] };
-    });
-    const alertas = gerarAlertas(bancos), pesoSt = { crit: 3, warn: 2, ok: 1, sem: 0 };
-    // o status do banco na tabela é o pior entre a previsão e os alertas de arquivo/log/backup dele
-    bancos.forEach(b => {
-      alertas.forEach(a => {
-        if (a.banco && chave(a.servidor, a.banco) === b.k && pesoSt[a.sev] > pesoSt[b.status]) b.status = a.sev;
-      });
-    });
-    return { bancos, alertas };
-  }
-
-  function gerarAlertas(bancos) {
-    const A = [], add = (sev, servidor, banco, oque, det, acao, ordem) => A.push({ sev, servidor, banco, oque, det, acao, ordem: ordem == null ? 999 : ordem });
-
-    // coleta desatualizada
-    Object.values(S.arquivos).forEach(s => {
-      const h = horasDesde(s.data);
-      if (h > 48) add('warn', s.servidor, '', `Coleta desatualizada (${nf.format(Math.floor(h / 24))} dias)`, `última: ${dataHoraBR(s.data)}`, 'Rodar coleta-dba.sql de novo e importar.');
-    });
-
-    // crescimento fora do normal (e-mail de bancos): último dia ≥ 3x a média dos dias anteriores
-    const dDb = Object.keys(S.emailsDb).sort();
-    if (dDb.length >= 3) {
-      const ult = dDb[dDb.length - 1], ant = dDb.slice(0, -1);
-      S.emailsDb[ult].forEach(r => {
-        const k = chave(r.servidor, r.banco);
-        const prev = ant.map(d => (S.emailsDb[d].find(x => chave(x.servidor, x.banco) === k) || { cresc: 0 }).cresc);
-        const media = prev.reduce((a, c) => a + c, 0) / prev.length;
-        if (r.cresc >= 1024 && media > 0 && r.cresc >= 3 * media)
-          add('warn', r.servidor, r.banco, `Crescimento fora do normal: +${gb(r.cresc)} em ${dataBR(ult)}`,
-            `${nf1.format(r.cresc / media)}x a média dos ${prev.length} dias anteriores (${gb(media)}/dia)${r.pct != null ? ` · +${nf1.format(r.pct)}% do banco` : ''}`,
-            'Verificar carga/processo que rodou nesse dia.', 40);
-      });
-    }
-
-    // discos (um alerta por volume)
-    const vols = {};
-    Object.values(S.arquivos).forEach(s => s.rows.forEach(r => {
-      const k = curto(s.servidor) + '|' + r.volume;
-      const v = vols[k] || (vols[k] = { servidor: s.servidor, volume: r.volume, total: r.discoTotal, livre: r.discoLivre, bancos: new Set() });
-      v.bancos.add(r.banco);
-    }));
-    Object.values(vols).forEach(v => {
-      const p = v.total ? v.livre / v.total : 1;
-      if (p < 0.2) add(p < 0.1 ? 'crit' : 'warn', v.servidor, `Disco ${v.volume}`, `Disco com ${pct(p)} livre`, `${gb(v.livre)} livres de ${gb(v.total)} · bancos: ${[...v.bancos].slice(0, 4).join(', ')}${v.bancos.size > 4 ? '…' : ''}`,
-        'Liberar espaço ou expandir o disco.', p * 100);
-    });
-
-    bancos.forEach(b => {
-      // previsão de lotação
-      if (b.status === 'crit' || b.status === 'warn') {
-        const quando = b.dias === 0 ? 'espaço já esgotado (estimado)' : `lota em ~${nf.format(Math.floor(b.dias))} dia(s) · ${new Date(Date.now() + b.dias * 864e5).toLocaleDateString('pt-BR')}`;
-        add(b.status, b.servidor, b.banco, quando, `livre ${gb(b.disp)} · cresce ${gb(b.taxa)}/dia · ${b.fonte}`, 'Planejar expansão de disco/arquivo ou expurgo.', b.dias);
-      }
-      if (!b.arqs.length) return;
-      const r0 = b.arqs[0];
-      b.arqs.forEach(f => {
-        const a = analisar(f), nome = `${f.tipo === 'LOG' ? 'Log' : 'Arquivo de dados'} ${f.arquivo}`;
-        if (f.tipo === 'DADOS') {
-          if (a.trava && a.uso >= 0.75)
-            add(a.uso >= 0.9 ? 'crit' : 'warn', b.servidor, b.banco, `${nome} ${pct(a.uso)} cheio e não consegue crescer`, a.trava,
-              f.cTipo === 'DESLIGADO' ? 'Aumentar o arquivo manualmente ou ligar o autogrowth.' : a.trava.startsWith('MAXSIZE') ? 'Aumentar o MAXSIZE ou adicionar arquivo.' : 'Liberar disco, reduzir o incremento ou adicionar arquivo em outro disco.',
-              a.uso >= 0.9 ? 1 : 50);
-        } else {
-          const motivo = f.reuso && f.reuso !== 'NOTHING' ? ` · motivo: ${REUSO[f.reuso] || f.reuso}` : '';
-          if (a.uso >= 0.8)
-            add(a.uso >= 0.9 && a.trava ? 'crit' : 'warn', b.servidor, b.banco, `${nome} ${pct(a.uso)} usado${a.trava ? ' e não consegue crescer' : ''}`,
-              (a.trava ? a.trava + ' · ' : '') + `tamanho ${gb(f.tamanho)}${motivo}`,
-              f.reuso === 'LOG_BACKUP' ? 'Rodar/verificar o backup de log.' : f.reuso === 'ACTIVE_TRANSACTION' ? 'Localizar a transação aberta (DBCC OPENTRAN).' : 'Verificar o motivo do log não liberar espaço.',
-              a.uso >= 0.9 && a.trava ? 2 : 60);
-        }
-        if (a.pctMax >= 0.9 && !a.trava)
-          add('warn', b.servidor, b.banco, `${nome} em ${pct(a.pctMax)} do MAXSIZE`, `tamanho ${gb(f.tamanho)} de ${gb(f.max)}`, 'Aumentar o MAXSIZE antes de travar.', 70);
-        if (f.cTipo === 'PERCENT' && f.tamanho >= 1024)
-          add('warn', b.servidor, b.banco, `${nome}: autogrowth em ${nf.format(f.cValor)}%`, `próximo crescimento: ${gb(f.inc)} de uma vez`, 'Trocar para valor fixo em MB.', 90);
-      });
-      // backups (uma vez por banco)
-      const emAg = r0.ag ? ' (banco em AG — confira também a outra réplica)' : '';
-      if (r0.recovery && r0.recovery !== 'SIMPLE') {
-        const h = r0.ultLog ? horasDesde(r0.ultLog) : null;
-        if (h == null || h > 24)
-          add('warn', b.servidor, b.banco, `Recovery ${r0.recovery} sem backup de log ${h == null ? 'nos últimos 35 dias' : 'há ' + nf.format(Math.floor(h)) + 'h'}`, 'o log cresce até o backup de log rodar' + emAg, 'Verificar o job de backup de log.', 80);
-      }
-      const hf = r0.ultFull ? horasDesde(r0.ultFull) : null;
-      if (hf == null || hf > 8 * 24)
-        add('warn', b.servidor, b.banco, `Sem backup full ${hf == null ? 'nos últimos 35 dias' : 'há ' + nf.format(Math.floor(hf / 24)) + ' dias'}`, 'backup não é espaço, mas é o que salva quando algo lota' + emAg, 'Verificar o job de backup full.', 85);
-    });
-    const peso = { crit: 0, warn: 1 };
-    return A.sort((a, b) => peso[a.sev] - peso[b.sev] || a.ordem - b.ordem || a.servidor.localeCompare(b.servidor));
-  }
-
-  // ------------------------------------------------------------------ desenho
-  let verTodosAlertas = false, verTodosBancos = false, verTodosDiscos = false;
-  const abertos = new Set();
-
-  function render() {
-    const { bancos, alertas } = calcular();
-    const srvs = Object.values(S.arquivos), datas = Object.keys(S.emails).sort();
-    const ultColeta = srvs.map(s => s.data).sort().pop();
-    $('meta').textContent = (srvs.length ? `Coleta: ${srvs.length} servidor(es), mais recente ${dataHoraBR(ultColeta)}` : 'Nenhuma coleta importada') +
-      ` · ${datas.length} e-mail(s)` + (datas.length ? `, último ${dataBR(datas[datas.length - 1])}` : '');
-    $('faixa').innerHTML = S.exemplo
-      ? `<div class="faixa"><span><b>Exemplo:</b> crescimento do e-mail de 15/12 + coleta <b>FICTÍCIA</b> (arquivos, discos e backups inventados) para mostrar cada tipo de alerta.</span><button class="btn" id="btnLimparEx">Limpar exemplo e começar</button></div>` : '';
-    if (S.exemplo) $('btnLimparEx').onclick = () => { if (confirm('Apagar os dados de exemplo?')) { S = novo(); salvar(); render(); $('painelDados').open = true; } };
-
-    // resumo
-    const nc = alertas.filter(a => a.sev === 'crit').length, nw = alertas.filter(a => a.sev === 'warn').length;
-    const proximo = bancos.filter(b => b.dias != null && b.dias !== Infinity).sort((a, b) => a.dias - b.dias)[0];
-    const discoMin = discos().sort((a, b) => a.p - b.p)[0];
-    const num = (v, r) => `<div class="num"><div class="v">${v}</div><div class="r">${r}</div></div>`;
-    $('resumo').innerHTML =
-      num(`${ic('crit')}${nc}`, 'alertas críticos') +
-      num(`${ic('warn')}${nw}`, 'alertas de atenção') +
-      num(proximo ? `${nf.format(Math.floor(proximo.dias))} <small style="font-size:14px;font-weight:400">dias</small>` : '—', proximo ? `próximo a lotar: ${esc(proximo.banco)} (${esc(curto(proximo.servidor))})` : 'próximo a lotar: sem previsão') +
-      num(discoMin ? pct(discoMin.p) : '—', discoMin ? `disco com menos espaço: ${esc(curto(discoMin.servidor))} ${esc(discoMin.volume)}` : 'disco com menos espaço: sem coleta');
-
-    // alertas
-    const lim = verTodosAlertas ? alertas.length : 12, vis = alertas.slice(0, lim);
-    $('alertas').innerHTML = alertas.length
-      ? `<div class="alertas">${vis.map(a => `<div class="al ${a.sev}">${ic(a.sev)}
-          <div class="onde">${esc(a.banco || '—')}<small>${esc(a.servidor)}</small></div>
-          <div class="oque"><b>${esc(a.oque)}</b><small>${esc(a.det)}</small></div>
-          <div class="acao">${esc(a.acao)}</div></div>`).join('')}
-          ${alertas.length > lim ? `<div class="mais"><button class="link" id="maisAl">mostrar todos os ${alertas.length} alertas</button></div>` : ''}</div>`
-      : `<div class="vazio bom">${ic('ok')} Nenhum alerta. ${srvs.length ? '' : 'Importe a coleta para ver alertas de arquivos, discos e backups.'}</div>`;
-    if ($('maisAl')) $('maisAl').onclick = () => { verTodosAlertas = true; render(); };
-
-    renderPrevisao(bancos);
-    renderDiscos();
-    renderTop(datas);
-    renderOutros();
-    $('historico').textContent = datas.length ? 'E-mails importados: ' + datas.map(dataBR).join(', ') : '';
-    $('cfgCrit').value = S.cfg.crit; $('cfgAten').value = S.cfg.aten; $('fAssunto').value = S.cfg.assunto || '';
-  }
-
-  function renderPrevisao(bancos) {
-    const ord = bancos.filter(b => b.arqs.length || b.taxa > 0).sort((a, b) => {
-      const da = a.dias == null ? 1e9 : a.dias === Infinity ? 1e8 : a.dias, db = b.dias == null ? 1e9 : b.dias === Infinity ? 1e8 : b.dias;
-      const p = { crit: 0, warn: 1, ok: 2, sem: 3 };
-      return p[a.status] - p[b.status] || da - db || (b.taxa || 0) - (a.taxa || 0);
-    });
-    if (!ord.length) { $('previsao').innerHTML = '<div class="vazio">Importe a coleta e os e-mails para ver a previsão.</div>'; return; }
-    const lim = verTodosBancos ? ord.length : 10;
-    const linhas = ord.slice(0, lim).map(b => {
-      const prox = b.disp != null ? Math.min(Math.max(0, b.disp), Math.max(0, b.taxa || 0) * 30) : 0;
-      const total = (b.usado || 0) + Math.max(0, b.disp || 0) || 1, w = v => (v / total * 100).toFixed(2) + '%';
-      const lota = b.dias == null ? `<small>${b.arqs.length ? 'sem crescimento conhecido' : 'sem coleta'}</small>` : b.dias === Infinity ? '<small>estável</small>'
-        : b.dias > 365 ? '<small>&gt; 1 ano</small>' : `<b>${nf.format(Math.floor(b.dias))} dias</b> <small>${new Date(Date.now() + b.dias * 864e5).toLocaleDateString('pt-BR')}</small>`;
-      const aberto = abertos.has(b.k);
-      return `<tr class="click" data-k="${esc(b.k)}"><td>${st(b.status)}</td><td>${esc(b.banco)}<br><small>${esc(b.servidor)}</small></td>
-        <td class="n">${lota}</td><td class="n">${b.taxa == null ? '—' : (b.taxa > 0 ? '+' : '') + gb(b.taxa)}<br><small>${esc(b.fonte)}</small></td>
-        <td class="n">${gb(b.disp)}</td>
-        <td>${b.disp != null ? `<div class="mini" title="Usado ${gb(b.usado)} · 30 dias ${gb(prox)} · livre ${gb(b.disp)}"><span style="width:${w(b.usado || 0)};background:var(--usado)"></span><span style="width:${w(prox)};background:var(--prox)"></span></div>`
-          : b.totalEmail ? `<small>tamanho ${gb(b.totalEmail)} · rode a coleta p/ prever</small>` : ''}</td></tr>` +
-        (aberto ? `<tr class="det"><td colspan="6">${detalheArquivos(b)}</td></tr>` : '');
-    }).join('');
-    $('previsao').innerHTML = `<table><thead><tr><th>Status</th><th>Banco</th><th class="n">Lota em</th><th class="n">Cresce/dia</th><th class="n">Livre</th><th>Uso</th></tr></thead><tbody>${linhas}</tbody></table>` +
-      (ord.length > lim ? `<div class="mais"><button class="link" id="maisBd">mostrar todos os ${ord.length} bancos</button></div>` : '');
-    $('previsao').querySelectorAll('tr.click').forEach(tr => tr.onclick = () => { const k = tr.dataset.k; abertos.has(k) ? abertos.delete(k) : abertos.add(k); render(); });
-    if ($('maisBd')) $('maisBd').onclick = () => { verTodosBancos = true; render(); };
-  }
-
-  function detalheArquivos(b) {
-    if (!b.arqs.length) return '<span class="msg">Sem coleta para este banco (aparece só no e-mail).</span>';
-    const r0 = b.arqs[0];
-    const cab = `<div class="msg" style="margin-bottom:6px">Recovery <b>${esc(r0.recovery)}</b> · log aguardando: <b>${esc(REUSO[r0.reuso] || r0.reuso || '—')}</b> · último full: <b>${r0.ultFull ? dataHoraBR(r0.ultFull) : '—'}</b> · último log: <b>${r0.ultLog ? dataHoraBR(r0.ultLog) : '—'}</b>${r0.ag ? ' · <b>em AG</b>' : ''} · coleta ${dataHoraBR(r0.data)}</div>`;
-    return cab + `<table><thead><tr><th>Arquivo</th><th>Tipo</th><th>Disco</th><th class="n">Tamanho</th><th class="n">Uso</th><th>Autogrowth</th><th class="n">MAXSIZE</th><th class="n">Disco livre</th><th>Situação</th></tr></thead><tbody>` +
-      b.arqs.map(f => {
-        const a = analisar(f);
-        const cresc = f.cTipo === 'DESLIGADO' ? 'desligado' : f.cTipo === 'PERCENT' ? `${nf.format(f.cValor)}% (${gb(f.inc)})` : gb(f.cValor);
-        return `<tr><td>${esc(f.arquivo)}</td><td>${f.tipo}</td><td>${esc(f.volume)}</td><td class="n">${gb(f.tamanho)}</td><td class="n">${pct(a.uso)}</td>
-          <td>${cresc}</td><td class="n">${f.max < 0 ? 'ilimitado' : gb(f.max)}</td><td class="n">${gb(f.discoLivre)}</td>
-          <td>${a.trava ? `<span class="st">${ic('warn')}${esc(a.trava)}</span>` : '<small>pode crescer</small>'}</td></tr>`;
-      }).join('') + '</tbody></table>';
-  }
-
-  function discos() {
-    const v = {};
-    Object.values(S.arquivos).forEach(s => s.rows.forEach(r => { v[curto(s.servidor) + '|' + r.volume] = { servidor: s.servidor, volume: r.volume, total: r.discoTotal, livre: r.discoLivre, p: r.discoTotal ? r.discoLivre / r.discoTotal : 1 }; }));
-    return Object.values(v);
-  }
-  function renderDiscos() {
-    const d = discos().sort((a, b) => a.p - b.p);
-    if (!d.length) { $('discos').innerHTML = '<div class="vazio">Importe a coleta para ver os discos.</div>'; return; }
-    const lim = verTodosDiscos ? d.length : 8;
-    $('discos').innerHTML = `<table><thead><tr><th></th><th>Servidor / disco</th><th class="n">Livre</th><th>Uso</th></tr></thead><tbody>` +
-      d.slice(0, lim).map(x => { const s = x.p < 0.1 ? 'crit' : x.p < 0.2 ? 'warn' : 'ok';
-        return `<tr><td>${ic(s)}</td><td>${esc(curto(x.servidor))} <b>${esc(x.volume)}</b></td><td class="n">${pct(x.p)}<br><small>${gb(x.livre)} de ${gb(x.total)}</small></td>
-          <td><div class="mini"><span style="width:${((1 - x.p) * 100).toFixed(1)}%;background:var(--usado)"></span></div></td></tr>`; }).join('') +
-      '</tbody></table>' + (d.length > lim ? `<div class="mais"><button class="link" id="maisDi">mostrar todos os ${d.length} discos</button></div>` : '');
-    if ($('maisDi')) $('maisDi').onclick = () => { verTodosDiscos = true; render(); };
-  }
-
-  const outrosAbertos = new Set();
-  function renderOutros() {
-    const itens = Object.entries(S.outros).sort((a, b) => b[1].data.localeCompare(a[1].data) || a[1].assunto.localeCompare(b[1].assunto));
-    $('secOutros').hidden = !itens.length;
-    if (!itens.length) return;
-    $('outros').innerHTML = `<table><thead><tr><th>Data</th><th>Assunto</th><th>Colunas</th><th class="n">Linhas</th></tr></thead><tbody>` +
-      itens.map(([id, o]) => `<tr class="click" data-id="${esc(id)}"><td>${dataBR(o.data)}</td><td>${esc(o.assunto)}</td><td><small>${esc(o.cols.join(' · '))}</small></td><td class="n">${nf.format(o.rows.length)}</td></tr>` +
-        (outrosAbertos.has(id) ? `<tr class="det"><td colspan="4"><div style="max-height:320px;overflow:auto"><table><thead><tr>${o.cols.map(c => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>` +
-          o.rows.map(r => `<tr>${r.map(c => `<td${ehNum(c) ? ' class="n"' : ''}>${esc(c)}</td>`).join('')}</tr>`).join('') + '</tbody></table></div></td></tr>' : '')).join('') +
-      '</tbody></table><div class="nota">Quer alertas automáticos para algum desses formatos? Basta definir a regra (ex.: "FAILED com mais de 0 linhas = crítico").</div>';
-    $('outros').querySelectorAll('tr.click').forEach(tr => tr.onclick = () => { const id = tr.dataset.id; outrosAbertos.has(id) ? outrosAbertos.delete(id) : outrosAbertos.add(id); render(); });
-  }
-
-  function renderTop(datas) {
-    const ult = datas.length ? S.emails[datas[datas.length - 1]] : [];
-    const top = ult.filter(r => r.mb > 0).sort((a, b) => b.mb - a.mb).slice(0, 8), max = top.length ? top[0].mb : 1;
-    $('top').innerHTML = top.length ? top.map(r => `<div class="l" title="${esc(r.servidor)} / ${esc(r.banco)} / ${esc(r.schema)}.${esc(r.tabela)} — +${nf.format(r.linhas)} linhas">
-        <div class="nm">${esc(r.tabela)} <small>· ${esc(r.banco)}</small></div>
-        <div><div class="b" style="width:${(r.mb / max * 100).toFixed(1)}%"></div></div><div class="v">+${gb(r.mb)}</div></div>`).join('')
-      : '<div class="msg">Nenhum e-mail importado.</div>';
-  }
-
-  // ------------------------------------------------------------------ ações
-  $('dtEmail').value = hoje();
-  $('btnColeta').onclick = () => {
-    const rows = lerColeta($('txtColeta').value);
-    if (rows === null) { $('msgColeta').textContent = 'Cabeçalho não reconhecido. Use "Copy with Headers" no resultado do coleta-dba.sql.'; return; }
-    if (!rows.length) { $('msgColeta').textContent = 'Nenhuma linha reconhecida.'; return; }
-    sairDoExemplo();
-    const n = importarColeta(rows); salvar(); render();
-    $('txtColeta').value = '';
-    $('msgColeta').textContent = `${rows.length} arquivos de ${n} servidor(es) importados.`;
-  };
-  $('btnEmail').onclick = () => {
-    if (!$('txtEmail').value.trim()) return;
-    $('msgEmail').textContent = importarTexto($('txtEmail').value, $('dtEmail').value || hoje());
-    $('txtEmail').value = '';
-  };
   async function importarArquivos(files) {
     const validos = [...files].filter(f => /\.(txt|eml)$/i.test(f.name));
-    $('painelDados').open = true;
-    if (!validos.length) { $('msgArq').textContent = 'Use arquivos .eml ou .txt. Arquivos .msg (Outlook clássico) não são lidos: salve como .txt.'; return; }
+    $('painelImport').open = true;
+    if (!validos.length) { $('msgImport').textContent = 'Use arquivos .txt ou .eml (.msg do Outlook clássico não é lido: salve como texto).'; return; }
     const blocos = [];
     for (const f of validos) {
       if (/\.eml$/i.test(f.name)) blocos.push(lerEml(new Uint8Array(await f.arrayBuffer())));
-      else blocos.push(...blocosDeTexto(await lerArquivo(f)));
+      else blocos.push(...blocosDeTexto(await lerArquivoTexto(f), f.name));
     }
-    $('msgArq').textContent = importarBlocos(blocos, $('dtEmail').value || hoje());
+    $('msgImport').textContent = importarBlocos(blocos, $('dtPadrao').value || hoje());
   }
-  $('fileTxt').onchange = e => { importarArquivos(e.target.files); e.target.value = ''; };
+
+  // ------------------------------------------------------------------ dados filtrados (ambiente / empresa / busca)
+  const passa = g => (!S.cfg.amb || g.amb === S.cfg.amb) && (!S.cfg.empresa || g.empresa === S.cfg.empresa);
+  const casaTxt = (...txt) => { const b = (S.cfg.busca || '').toLowerCase(); return !b || txt.some(t => String(t || '').toLowerCase().includes(b)); };
+  const doSrv = s => !S.cfg.srv || curto(s) === S.cfg.srv;                 // filtro por clique no servidor
+  const casa = (srv, ...txt) => doSrv(srv) && casaTxt(srv, ...txt);
+  const fotos = tipo => Object.values(S.snap).filter(g => g.tipo === tipo && passa(g))
+    .flatMap(g => g.rows.map(r => ({ ...r, amb: g.amb, empresa: g.empresa, data: g.data }))).filter(r => casa(r.srv, r.db, r.vol, r.tabela));
+  const ultimoDia = tipo => Object.values(S.cresc).filter(g => g.tipo === tipo && passa(g)).flatMap(g => {
+    const d = Object.keys(g.dias).sort().pop(); return d ? g.dias[d].map(r => ({ ...r, amb: g.amb, empresa: g.empresa, data: d })) : [];
+  }).filter(r => casa(r.srv, r.db, r.tabela));
+  // nome do servidor: 1ª parte em destaque (BI.prd.sql.hdi.br)
+  const srvHtml = s => { s = String(s || ''); const i = s.indexOf('.'); return `<span class="srv" title="Clique para ver só este servidor"><b>${esc(i < 0 ? s : s.slice(0, i))}</b>${esc(i < 0 ? '' : s.slice(i))}</span>`; };
+  const attrSrv = s => ` data-srv="${esc(s)}"`;
+  const PEQUENO = 1024;   // banco com menos de 1 GB alocado: 100% ocupado é normal, o autogrowth resolve
+
+  // crescimento por dia de cada banco: 1º pela diferença entre e-mails de ocupação; 2º pelo e-mail de crescimento
+  function taxas() {
+    const t = {};
+    Object.values(S.cresc).filter(g => g.tipo === 'dbGrowth').forEach(g => {
+      const ds = Object.keys(g.dias).sort(), soma = {};
+      ds.forEach(d => g.dias[d].forEach(r => { const k = chave(r.srv, r.db); soma[k] = (soma[k] || 0) + (r.cresc || 0); }));
+      Object.entries(soma).forEach(([k, s]) => { t[k] = { v: s / ds.length, fonte: `e-mail de crescimento, ${ds.length} dia(s)` }; });
+    });
+    Object.entries(S.hist).forEach(([k, h]) => {
+      if (h.length < 2) return;
+      const a = h[0], b = h[h.length - 1], dd = difDias(a.data, b.data);
+      if (dd >= 1) t[k] = { v: (b.used - a.used) / dd, fonte: `ocupação, ${h.length} e-mails` };
+    });
+    return t;
+  }
+
+  // ------------------------------------------------------------------ alertas
+  function gerarAlertas() {
+    const A = [], add = (sev, amb, srv, obj, oque, det, acao, ordem) => A.push({ sev, amb, srv, obj, oque, det, acao, ordem: ordem == null ? 999 : ordem });
+    const T = taxas(), volMax = {};
+
+    fotos('volume').forEach(v => {
+      volMax[curto(v.srv)] = Math.max(volMax[curto(v.srv)] || 0, v.pct || 0);
+      const crit = v.pct >= 98 || (v.free != null && v.free < 1);
+      if (crit || v.pct >= 95)
+        add(crit ? 'crit' : 'warn', v.amb, v.srv, `Disco ${v.vol}`, `Disco ${pctTxt(v.pct)} usado`, `${gbG(v.free)} livres de ${gbG(v.total)}`,
+          'Liberar espaço, expandir o volume ou mover arquivos.', 100 - v.pct);
+    });
+
+    fotos('dbOcup').forEach(r => {
+      let sev = r.pct >= 98 ? 'crit' : r.pct >= 95 ? 'warn' : null;
+      const t = T[chave(r.srv, r.db)], dias = t && t.v > 0 && r.free != null ? r.free / t.v : null;
+      if (dias != null) { if (dias <= 7) sev = 'crit'; else if (dias <= 30 && !sev) sev = 'warn'; }
+      const discoCheio = (volMax[curto(r.srv)] || 0) >= 95;
+      if (sev === 'warn' && discoCheio) sev = 'crit';
+      // banco pequeno (< 1 GB): ocupação alta é normal, o autogrowth cresce o arquivo.
+      // Só vira alerta (atenção) se o disco do servidor também estiver cheio.
+      const pequeno = r.total != null && r.total < PEQUENO;
+      if (pequeno && sev) sev = discoCheio ? 'warn' : null;
+      if (!sev) return;
+      add(sev, r.amb, r.srv, r.db, `Banco ${pctTxt(r.pct)} ocupado`,
+        `livre ${gb(r.free)} de ${gb(r.total)}` + (pequeno ? ' (banco pequeno)' : '') + (dias != null ? ` · espaço interno acaba em ~${dias < 1 ? '<1' : nf.format(Math.floor(dias))} dia(s) (cresce ${gb(t.v)}/dia)` : '') +
+          (discoCheio ? ' · servidor com disco ≥ 95% usado' : ''),
+        discoCheio ? 'O autogrowth pode falhar por falta de disco: liberar ou expandir o disco antes.' : 'Confirmar autogrowth e espaço em disco; expandir o arquivo se necessário.',
+        (100 - r.pct) + (pequeno ? 50 : 0));
+    });
+
+    [...fotos('logSpace'), ...fotos('logThreshold').map(r => ({ ...r, threshold: true }))].forEach(r => {
+      const sev = r.pct >= 90 ? 'crit' : r.pct >= 70 || r.threshold ? 'warn' : null;
+      if (!sev) return;
+      add(sev, r.amb, r.srv, r.db, `Log ${pctTxt(r.pct)} usado`, `usado ${gb(r.used)} de ${gb(r.total)}`,
+        'Ver log_reuse_wait_desc: backup de log, transação aberta (DBCC OPENTRAN) ou replicação.', 100 - r.pct);
+    });
+
+    // crescimento de bancos: ≥ 5% num dia, ou ≥ 3x a média dos dias anteriores
+    Object.values(S.cresc).filter(g => g.tipo === 'dbGrowth' && passa(g)).forEach(g => {
+      const ds = Object.keys(g.dias).sort(), ult = ds[ds.length - 1], ant = ds.slice(0, -1);
+      (g.dias[ult] || []).filter(r => casa(r.srv, r.db)).forEach(r => {
+        const k = chave(r.srv, r.db);
+        const prev = ant.map(d => (g.dias[d].find(x => chave(x.srv, x.db) === k) || { cresc: 0 }).cresc);
+        const media = prev.length ? prev.reduce((a, c) => a + c, 0) / prev.length : 0;
+        if (prev.length >= 2 && media > 0 && r.cresc >= 1024 && r.cresc >= 3 * media)
+          add('warn', g.amb, r.srv, r.db, `Crescimento fora do normal: +${gb(r.cresc)} em ${dataBR(ult)}`, `${nf1.format(r.cresc / media)}x a média dos ${prev.length} dias anteriores (${gb(media)}/dia)`,
+            'Verificar carga ou processo que rodou nesse dia.', 50);
+        else if (r.pct >= 5)
+          add('warn', g.amb, r.srv, r.db, `Banco cresceu ${pctTxt(r.pct)} em um dia`, `+${gb(r.cresc)} · tamanho ${gb(r.total)}`, 'Verificar carga ou processo que rodou nesse dia.', 50);
+      });
+    });
+
+    ultimoDia('tbGrowth').filter(r => r.mb >= 10240).forEach(r =>
+      add('warn', r.amb, r.srv, r.db, `Tabela ${r.schema}.${r.tabela} cresceu ${gb(r.mb)} em um dia`, `+${nf.format(r.linhas || 0)} linhas · ${dataBR(r.data)}`,
+        'Confirmar se é carga esperada; avaliar expurgo, compressão ou particionamento.', 60));
+
+    const pctPorDb = {};
+    fotos('autogrowthPct').forEach(r => { const k = r.srv + '|' + r.db; (pctPorDb[k] = pctPorDb[k] || { ...r, arqs: [] }).arqs.push(r.arquivo); });
+    Object.values(pctPorDb).forEach(r => add('warn', r.amb, r.srv, r.db, 'Autogrowth em % ativo', `arquivos: ${r.arqs.join(', ')}`, 'Trocar para crescimento fixo em MB.', 90));
+
+    const ps = { crit: 0, warn: 1 };
+    return A.filter(a => casa(a.srv, a.obj)).sort((a, b) => ps[a.sev] - ps[b.sev] || ORDEM_AMB[a.amb] - ORDEM_AMB[b.amb] || a.ordem - b.ordem);
+  }
+
+  // ------------------------------------------------------------------ desenho
+  const verTodos = new Set();
+  function maisBtn(id, total, lim) { return total > lim && !verTodos.has(id) ? `<div class="mais"><button class="link" data-mais="${id}">mostrar todos (${total})</button></div>` : ''; }
+  function lista(el, id, itens, vazio, lim = 10) {
+    if (!itens.length) { el.innerHTML = `<div class="vazio">${vazio}</div>`; return; }
+    const vis = verTodos.has(id) ? itens : itens.slice(0, lim);
+    el.innerHTML = `<div class="lista">${vis.map(i => `<div class="it"${i.srv ? attrSrv(i.srv) : ''} title="${esc(i.dica || '')}">
+      <div class="nm">${i.sev ? ic(i.sev) : ''}<span><b>${esc(i.titulo)}</b> ${badge(i.amb)}${i.srv ? srvHtml(i.srv) : ''}${i.sub ? `<small>${esc(i.sub)}</small>` : ''}</span></div>
+      <div class="br"><div style="width:${(Math.max(0, Math.min(1, i.frac)) * 100).toFixed(1)}%"></div></div>
+      <div class="vl">${i.valor}${i.extra ? `<small>${i.extra}</small>` : ''}</div></div>`).join('')}${maisBtn(id, itens.length, lim)}</div>`;
+  }
+
+  function render() {
+    // filtros
+    $('fAmb').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === (S.cfg.amb || '')));
+    const emps = [...new Set(Object.values(S.recebidos).map(r => r.empresa))].sort();
+    $('fEmp').innerHTML = '<option value="">Todas</option>' + emps.map(e => `<option value="${esc(e)}" ${e === S.cfg.empresa ? 'selected' : ''}>${esc(e === '?' ? 'não identificada' : e)}</option>`).join('');
+    if ($('fBusca').value !== (S.cfg.busca || '')) $('fBusca').value = S.cfg.busca || '';
+    $('fSrv').innerHTML = S.cfg.srv ? `<button class="chip" id="btnLimpaSrv" title="Clique para voltar a ver todos">Servidor: ${esc(S.cfg.srvNome || S.cfg.srv)} ✕</button>` : '';
+
+    const rec = Object.values(S.recebidos), ultima = rec.map(r => r.data).sort().pop();
+    $('meta').textContent = rec.length ? `${rec.length} relatório(s) importado(s) · mais recente de ${dataBR(ultima)}` : 'Nenhum e-mail importado ainda';
+    $('faixa').innerHTML = !rec.length ? '<div class="faixa">Comece em <b>Importar e-mails</b>: arraste os .txt ou .eml dos alertas.</div>' : '';
+
+    const alertas = gerarAlertas(), T = taxas();
+    const vols = fotos('volume'), dbs = fotos('dbOcup'), logs = [...fotos('logSpace'), ...fotos('logThreshold')];
+
+    // números
+    const nc = alertas.filter(a => a.sev === 'crit').length, nw = alertas.filter(a => a.sev === 'warn').length;
+    const num = (v, r) => `<div class="num"><div class="v">${v}</div><div class="r">${r}</div></div>`;
+    $('resumo').innerHTML =
+      num(`${ic('crit')}${nc}`, 'alertas críticos') + num(`${ic('warn')}${nw}`, 'alertas de atenção') +
+      num(nf.format(vols.filter(v => v.pct >= 95).length), `discos ≥ 95% usados <br>de ${nf.format(vols.length)} listados`) +
+      num(nf.format(dbs.filter(r => r.pct >= 95 && !(r.total < PEQUENO)).length), `bancos ≥ 95% ocupados <br>de ${nf.format(dbs.length)} listados (sem contar &lt; 1 GB)`) +
+      num(nf.format(logs.filter(r => r.pct >= 70).length), `logs ≥ 70% usados <br>de ${nf.format(logs.length)} listados`);
+
+    // ação necessária
+    const id = 'alertas', lim = verTodos.has(id) ? alertas.length : 15;
+    $('alertas').innerHTML = alertas.length ? `<div class="alertas">${alertas.slice(0, lim).map(a => `<div class="al ${a.sev}"${attrSrv(a.srv)}>${ic(a.sev)}
+        <div class="onde">${esc(a.obj)} ${badge(a.amb)}${srvHtml(a.srv)}</div>
+        <div class="oque"><b>${esc(a.oque)}</b><small>${esc(a.det)}</small></div>
+        <div class="acao">${esc(a.acao)}</div></div>`).join('')}${maisBtn(id, alertas.length, 15)}</div>`
+      : `<div class="vazio">${rec.length ? ic('ok') + ' Nenhum alerta para o filtro atual.' : 'Importe os e-mails para ver os alertas.'}</div>`;
+
+    // discos
+    lista($('lDiscos'), 'discos', vols.sort((a, b) => b.pct - a.pct).map(v => ({
+      sev: v.pct >= 98 || v.free < 1 ? 'crit' : v.pct >= 95 ? 'warn' : 'ok', amb: v.amb, titulo: v.vol, srv: v.srv, frac: v.pct / 100,
+      valor: pctTxt(v.pct), extra: `${gbG(v.free)} livres de ${gbG(v.total)}`
+    })), 'Sem e-mail de volume importado.');
+
+    // bancos
+    lista($('lBancos'), 'bancos', dbs.sort((a, b) => b.pct - a.pct).map(r => {
+      const t = T[chave(r.srv, r.db)], dias = t && t.v > 0 && r.free != null ? r.free / t.v : null;
+      const pequeno = r.total != null && r.total < PEQUENO;
+      let sev = r.pct >= 98 || (dias != null && dias <= 7) ? 'crit' : r.pct >= 95 || (dias != null && dias <= 30) ? 'warn' : 'ok';
+      if (pequeno && sev !== 'ok') sev = 'pq';
+      return { sev, amb: r.amb, titulo: r.db, srv: r.srv,
+        frac: r.pct / 100, valor: pctTxt(r.pct),
+        extra: `${gb(r.free)} livres de ${gb(r.total)}` + (dias != null ? ` · ~${dias < 1 ? '<1' : nf.format(Math.floor(dias))} dias` : ''),
+        dica: (pequeno ? 'Banco pequeno (< 1 GB): ocupação alta é esperada, o autogrowth cresce o arquivo. ' : '') + (t ? `Cresce ${gb(t.v)}/dia (${t.fonte})` : 'Sem crescimento conhecido para prever') };
+    }), 'Sem e-mail de ocupação de bancos importado.');
+
+    // crescimento
+    const cdb = ultimoDia('dbGrowth').sort((a, b) => b.cresc - a.cresc), maxDb = Math.max(1, ...cdb.map(r => r.cresc));
+    lista($('lCrescDb'), 'cdb', cdb.map(r => ({ amb: r.amb, titulo: r.db, srv: r.srv, sub: dataBR(r.data), frac: r.cresc / maxDb,
+      valor: (r.cresc > 0 ? '+' : '') + gb(r.cresc), extra: `${pctTxt(r.pct)} · total ${gb(r.total)}` })), 'Sem e-mail de crescimento de bancos.');
+    const ctb = ultimoDia('tbGrowth').sort((a, b) => b.mb - a.mb), maxTb = Math.max(1, ...ctb.map(r => r.mb));
+    lista($('lCrescTb'), 'ctb', ctb.map(r => ({ amb: r.amb, titulo: r.tabela, srv: r.srv, sub: `banco ${r.db}`, frac: r.mb / maxTb,
+      valor: (r.mb > 0 ? '+' : '') + gb(r.mb), extra: `+${nf.format(r.linhas || 0)} linhas` })), 'Sem e-mail de crescimento de tabelas.');
+
+    // log
+    lista($('lLog'), 'log', logs.sort((a, b) => b.pct - a.pct).map(r => ({
+      sev: r.pct >= 90 ? 'crit' : r.pct >= 70 ? 'warn' : 'ok', amb: r.amb, titulo: r.db, srv: r.srv, frac: r.pct / 100,
+      valor: pctTxt(r.pct), extra: `${gb(r.used)} de ${gb(r.total)}` })), 'Sem e-mail de log importado.', 8);
+
+    // autogrowth
+    const ag = [...fotos('autogrowth').map(r => ({ ...r, sit: `listado (${r.seg})` })), ...fotos('autogrowthPct').map(r => ({ ...r, sit: `crescimento em %: ${r.status}` }))];
+    $('lAuto').innerHTML = ag.length ? `<table><thead><tr><th>Servidor</th><th>Banco</th><th>Arquivo</th><th>Situação</th></tr></thead><tbody>` +
+      ag.map(r => `<tr${attrSrv(r.srv)}><td>${srvHtml(r.srv)} ${badge(r.amb)}</td><td>${esc(r.db)}</td><td>${esc(r.arquivo)}</td><td>${esc(r.sit)}</td></tr>`).join('') + '</tbody></table>'
+      : '<div class="vazio">Sem e-mail de autogrowth importado.</div>';
+
+    // maiores tabelas
+    const mt = fotos('tbOcup').sort((a, b) => b.mb - a.mb), maxMt = Math.max(1, ...mt.map(r => r.mb));
+    lista($('lMaiores'), 'maiores', mt.map(r => ({ amb: r.amb, titulo: r.tabela, srv: r.srv, sub: `${r.schema}.${r.tabela} · banco ${r.db}`, frac: r.mb / maxMt,
+      valor: gb(r.mb), extra: `${nf.format(r.linhas || 0)} linhas` })), 'Sem e-mail de maiores tabelas.', 15);
+
+    renderImportados();
+    document.querySelectorAll('[data-mais]').forEach(b => b.onclick = () => { verTodos.add(b.dataset.mais); render(); });
+  }
+
+  function renderImportados() {
+    const rec = Object.entries(S.recebidos).sort((a, b) => ORDEM_AMB[a[1].amb] - ORDEM_AMB[b[1].amb] || a[1].tipo.localeCompare(b[1].tipo));
+    $('tRecebidos').innerHTML = rec.length ? `<table><thead><tr><th></th><th>Tipo</th><th>Assunto</th><th>Ambiente</th><th>Empresa</th><th class="n">Data</th><th class="n">Linhas</th><th></th></tr></thead><tbody>` +
+      rec.map(([k, r]) => { const dias = difDias(r.data, hoje()), velho = dias > 2;
+        return `<tr><td>${ic(velho ? 'warn' : 'ok')}</td><td>${esc(TIPOS[r.tipo])}</td><td><small>${esc(r.assunto)}</small></td><td>${badge(r.amb)}</td><td>${esc(r.empresa)}</td>
+          <td class="n">${dataBR(r.data)}${velho ? `<br><small>há ${nf.format(dias)} dias</small>` : ''}</td><td class="n">${nf.format(r.linhas)}</td>
+          <td><button class="link" data-rem="${esc(k)}">remover</button></td></tr>`; }).join('') + '</tbody></table>'
+      : '<div class="vazio">Nenhum e-mail importado.</div>';
+    $('tRecebidos').querySelectorAll('[data-rem]').forEach(b => b.onclick = () => {
+      const k = b.dataset.rem; delete S.recebidos[k]; delete S.snap[k]; delete S.cresc[k]; salvar(); render();
+    });
+    const outros = Object.entries(S.outros).sort((a, b) => b[1].data.localeCompare(a[1].data));
+    $('secOutros').innerHTML = outros.length ? `<h2>Formatos ainda sem regra <small>guardados para consulta</small></h2><table><thead><tr><th class="n">Data</th><th>Assunto</th><th>Colunas</th><th class="n">Linhas</th></tr></thead><tbody>` +
+      outros.map(([, o]) => `<tr><td class="n">${dataBR(o.data)}</td><td><small>${esc(o.assunto)}</small></td><td><small>${esc(o.cols.join(' · '))}</small></td><td class="n">${o.rows.length}</td></tr>`).join('') + '</tbody></table>' : '';
+  }
+
+  // ------------------------------------------------------------------ ações
+  $('dtPadrao').value = hoje();
+  $('fAmb').querySelectorAll('button').forEach(b => b.onclick = () => { S.cfg.amb = b.dataset.v; salvar(); render(); });
+  $('fEmp').onchange = e => { S.cfg.empresa = e.target.value; salvar(); render(); };
+  let tBusca; $('fBusca').oninput = e => { clearTimeout(tBusca); tBusca = setTimeout(() => { S.cfg.busca = e.target.value.trim(); salvar(); render(); }, 200); };
+  // clique em qualquer item com servidor: filtra só ele; clique de novo (ou no ✕) volta ao normal
+  const limparSrv = () => { S.cfg.srv = ''; S.cfg.srvNome = ''; salvar(); render(); };
+  document.addEventListener('click', e => {
+    if (e.target.closest('#btnLimpaSrv')) { limparSrv(); return; }
+    if (e.target.closest('button, a, input, label, select, summary')) return;
+    const el = e.target.closest('[data-srv]'); if (!el) return;
+    const k = curto(el.dataset.srv);
+    if (S.cfg.srv === k) { limparSrv(); return; }
+    S.cfg.srv = k; S.cfg.srvNome = el.dataset.srv; salvar(); render();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+  addEventListener('keydown', e => { if (e.key === 'Escape' && S.cfg.srv) limparSrv(); });
+  $('btnAbrirImport').onclick =() => { $('painelImport').open = true; $('painelImport').scrollIntoView({ behavior: 'smooth' }); };
+  $('fileIn').onchange = e => { importarArquivos(e.target.files); e.target.value = ''; };
   addEventListener('dragover', e => e.preventDefault());
   addEventListener('drop', e => { e.preventDefault(); if (e.dataTransfer.files.length) importarArquivos(e.dataTransfer.files); });
-  $('fAssunto').onchange = e => { S.cfg.assunto = e.target.value; salvar(); };
-  $('cfgCrit').onchange = e => { S.cfg.crit = +e.target.value || 7; salvar(); render(); };
-  $('cfgAten').onchange = e => { S.cfg.aten = +e.target.value || 30; salvar(); render(); };
+  $('btnColar').onclick = () => {
+    const txt = $('txtColado').value; if (!txt.trim()) return;
+    $('msgImport').textContent = importarBlocos(blocosDeTexto(txt, null, $('assuntoColado').value.trim()), $('dtPadrao').value || hoje());
+    $('txtColado').value = '';
+  };
   $('btnExport').onclick = () => {
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([JSON.stringify(S)], { type: 'application/json' }));
-    a.download = `painel-dba-backup-${hoje()}.json`; a.click();
+    a.download = `painel-alertas-backup-${hoje()}.json`; a.click();
   };
-  $('fileImport').onchange = e => {
+  $('fileBkp').onchange = e => {
     const f = e.target.files[0]; if (!f) return;
     f.text().then(t => { try { S = Object.assign(novo(), JSON.parse(t)); salvar(); render(); alert('Backup restaurado.'); } catch (x) { alert('Arquivo inválido.'); } });
   };
   $('btnZerar').onclick = () => { if (confirm('Apagar todos os dados guardados neste navegador?')) { S = novo(); salvar(); render(); } };
 
-  // ------------------------------------------------------------------ exemplo: e-mail real de 15/12 + coleta FICTÍCIA
-  function carregarExemplo() {
-    const email = `hdiwsql19paf DbBasesMercado_Silver dbo fato_calculos_silver 2476986 11359
-dw.prd.sql.hdi.br PortalWeb dbo DbFrequenciaDiaSin4 7906458 1287
-dw.prd.sql.hdi.br PortalWeb dbo DbFrequenciaDiaSin7 7906458 1315
-dw.prd.sql.hdi.br PortalWeb dbo DbFrequenciaDiaSin8 7906458 2207
-dw.prd.sql.hdi.br PortalWeb dbo DbSinistrosHistoricoDiario_Stage 7906458 2574
-dw.prd.sql.hdi.br PortalWeb dbo DbFrequenciaDiaSin3 3823341 159
-hdiwsql19pas hdiDBP dbo FilaJMS_Controle_Historico 2091616 -4076
-hdiwsql19pas hdiDBP dbo FilaJMS_Controle_Concluido 2076255 -5026
-hdiwsql19pas hdiDBP dbo FilaJMS_Controle_Payload 2076254 3723
-hdiwsql19pas hdiDBP dbo EmissaoDigital_RelatorioApoioFilaUnica_XML 1233 2703
-hdiwsql19pas sagDBP dbo T_TASK_AUDIT 521692 6578
-rosie.sta.prd.sql.hdi.br Rosie dbo DbExpVarAdcCota 1701927 206
-rosie02.prd.sql.hdi.br Rosie dbo DbExpVarAdcCota 1644925 134
-rosie01.prd.sql.hdi.br Rosie dbo DbExpVarAdcCota 1250479 102
-infra.prd.sql.hdi.br SolarWindsOrionLog dbo OrionLog_LogEntryMessage_214106114 811999 542
-atuarial.prd.sql.hdi.br PortalWeb dbo TmpAvAt_DbEmissao 798700 1305
-resseguro.prd.sql.hdi.br DBCIRMAHDI dbo OCORRENCIA 791537 214
-bi.prd.sql.hdi.br HDI_DW fat CotacaoItemCobAdi 602619 50
-ssis.prd.sql.hdi.br SSISDB internal event_message_context 596875 -213
-rosie02.prd.sql.hdi.br Rosie dbo DbExpScoreCota 585094 42
-rosie01.prd.sql.hdi.br Rosie dbo DbExpScoreCota 507036 37`;
-    S.emails[hoje()] = lerEmail(email);
-    // e-mail [space.db]-[growth] de 15/12 (real)
-    S.emailsDb[hoje()] = [
-      { servidor: 'hdiwsql19hb01', banco: 'romf', total: 1761280, cresc: 13618.12, pct: 0.77 },
-      { servidor: 'hdiwsql19he01', banco: 'HDI_DW_ODS', total: 1850000, cresc: 13005.75, pct: 0.71 },
-      { servidor: 'hdiwsql19he01', banco: 'HDI_DW_ETL', total: 310000, cresc: 6084.44, pct: 1.96 }];
-
-    // FICTÍCIO — valores inventados só para demonstrar cada tipo de alerta
-    const agora = agoraTxt(), ontem = fmtData(new Date(Date.now() - 864e5)) + ' 22:00', h2 = fmtData(new Date()) + ' 05:00';
-    const G = 1024, linhas = [];
-    const db = (srv, banco, rec, reuso, ultFull, ultLog, arqs) => arqs.forEach(a => linhas.push(Object.assign({
-      servidor: srv, banco, data: agora, recovery: rec, reuso, ag: false, ultFull, ultLog, max: -1, cTipo: 'MB', cValor: 1 * G, inc: 1 * G }, a)));
-    db('hdiwsql19paf', 'DbBasesMercado_Silver', 'SIMPLE', 'NOTHING', ontem, null, [
-      { arquivo: 'Silver_data', tipo: 'DADOS', volume: 'F:\\', tamanho: 1850 * G, usado: 1800 * G, cTipo: 'PERCENT', cValor: 10, inc: 185 * G, discoTotal: 2100 * G, discoLivre: 120 * G },
-      { arquivo: 'Silver_log', tipo: 'LOG', volume: 'L:\\', tamanho: 50 * G, usado: 5 * G, discoTotal: 300 * G, discoLivre: 200 * G }]);
-    db('hdiwsql19pas', 'sagDBP', 'FULL', 'ACTIVE_TRANSACTION', ontem, h2, [
-      { arquivo: 'sagDBP', tipo: 'DADOS', volume: 'E:\\', tamanho: 500 * G, usado: 420 * G, discoTotal: 3000 * G, discoLivre: 700 * G },
-      { arquivo: 'sagDBP_log', tipo: 'LOG', volume: 'L:\\', tamanho: 80 * G, usado: 74 * G, cValor: 8 * G, inc: 8 * G, discoTotal: 120 * G, discoLivre: 5 * G }]);
-    db('hdiwsql19pas', 'hdiDBP', 'FULL', 'NOTHING', ontem, h2, [
-      { arquivo: 'hdiDBP', tipo: 'DADOS', volume: 'E:\\', tamanho: 1000 * G, usado: 925 * G, cTipo: 'DESLIGADO', cValor: 0, inc: 0, discoTotal: 3000 * G, discoLivre: 700 * G },
-      { arquivo: 'hdiDBP_log', tipo: 'LOG', volume: 'L:\\', tamanho: 20 * G, usado: 3 * G, discoTotal: 120 * G, discoLivre: 5 * G }]);
-    db('dw.prd.sql.hdi.br', 'PortalWeb', 'SIMPLE', 'NOTHING', ontem, null, [
-      { arquivo: 'PortalWeb', tipo: 'DADOS', volume: 'D:\\', tamanho: 2800 * G, usado: 2600 * G, cValor: 4 * G, inc: 4 * G, discoTotal: 4000 * G, discoLivre: 900 * G },
-      { arquivo: 'PortalWeb_log', tipo: 'LOG', volume: 'L:\\', tamanho: 100 * G, usado: 12 * G, discoTotal: 500 * G, discoLivre: 380 * G }]);
-    db('atuarial.prd.sql.hdi.br', 'PortalWeb', 'FULL', 'LOG_BACKUP', ontem, fmtData(new Date(Date.now() - 3 * 864e5)) + ' 05:00', [
-      { arquivo: 'PortalWeb', tipo: 'DADOS', volume: 'D:\\', tamanho: 340 * G, usado: 310 * G, max: 345 * G, discoTotal: 1000 * G, discoLivre: 400 * G },
-      { arquivo: 'PortalWeb_log', tipo: 'LOG', volume: 'L:\\', tamanho: 60 * G, usado: 51 * G, discoTotal: 200 * G, discoLivre: 120 * G }]);
-    db('ssis.prd.sql.hdi.br', 'SSISDB', 'SIMPLE', 'NOTHING', ontem, null, [
-      { arquivo: 'data', tipo: 'DADOS', volume: 'D:\\', tamanho: 60 * G, usado: 55 * G, cValor: 512, inc: 512, discoTotal: 200 * G, discoLivre: 14 * G },
-      { arquivo: 'log', tipo: 'LOG', volume: 'D:\\', tamanho: 8 * G, usado: 1 * G, discoTotal: 200 * G, discoLivre: 14 * G }]);
-    db('resseguro.prd.sql.hdi.br', 'DBCIRMAHDI', 'FULL', 'LOG_BACKUP', fmtData(new Date(Date.now() - 10 * 864e5)) + ' 23:00', null, [
-      { arquivo: 'DBCIRMAHDI', tipo: 'DADOS', volume: 'E:\\', tamanho: 200 * G, usado: 150 * G, discoTotal: 1000 * G, discoLivre: 600 * G },
-      { arquivo: 'DBCIRMAHDI_log', tipo: 'LOG', volume: 'L:\\', tamanho: 30 * G, usado: 18 * G, discoTotal: 200 * G, discoLivre: 150 * G }]);
-    db('infra.prd.sql.hdi.br', 'SolarWindsOrionLog', 'SIMPLE', 'NOTHING', ontem, null, [
-      { arquivo: 'OrionLog', tipo: 'DADOS', volume: 'E:\\', tamanho: 160 * G, usado: 150 * G, cTipo: 'PERCENT', cValor: 10, inc: 16 * G, discoTotal: 500 * G, discoLivre: 220 * G },
-      { arquivo: 'OrionLog_log', tipo: 'LOG', volume: 'L:\\', tamanho: 10 * G, usado: 1 * G, discoTotal: 100 * G, discoLivre: 80 * G }]);
-    importarColeta(linhas);
-    S.exemplo = true;
+  // primeira abertura: carrega os e-mails de exemplo (exemplo-dados.js), se existir
+  if (!S) {
+    S = novo();
+    if (Array.isArray(window.EXEMPLO_EMAILS)) {
+      const blocos = window.EXEMPLO_EMAILS.flatMap(e => blocosDeTexto(e.texto, e.nome));
+      importarBlocos(blocos, hoje());
+    }
   }
-
-  if (!S) { S = novo(); carregarExemplo(); }
   render();
-  if (!Object.keys(S.emails).length &&!Object.keys(S.arquivos).length) $('painelDados').open = true;
 })();
 </script>
 </body>
