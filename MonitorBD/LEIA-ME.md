@@ -26,6 +26,14 @@ Também dá para arrastar arquivos ou pastas (**.msg**, **.eml** ou **.txt**) na
 | `[database]-[autogrowth]` | LOGICAL.NAME SEGMENT.NAME / AUTOGROWTH(%) | autogrowth |
 Outros formatos ficam guardados em "Formatos ainda sem regra".
 
+## Consultas por servidor (somente SELECT)
+Clique em qualquer item de um servidor. Aparece uma barra com **📋 Script de autogrowth** e **📋 Script do que falta**.
+O painel gera o script já com o nome do servidor. Rode no SSMS (resultado em Grid), use **Copy with Headers** e cole na mesma janela.
+- **Autogrowth:** crescimento de cada arquivo (MB, % ou desligado), MAXSIZE e espaço livre no disco.
+- **O que falta:** estado do banco, recovery, por que o log não libera espaço, AG e últimos backups (full, diff e log, pelo msdb).
+Os scripts só leem views de sistema e `msdb.dbo.backupset`: não criam nem alteram nada.
+Precisam da permissão VIEW SERVER STATE e de leitura no msdb.
+
 ## Regras dos alertas
 Estão no rodapé da seção "Importar e-mails" do painel.
 

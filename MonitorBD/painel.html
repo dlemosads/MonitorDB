@@ -64,6 +64,15 @@ button, input, textarea, select { font: inherit; color: inherit; }
 .it[data-srv] { margin: 0 -14px; padding-left: 14px; padding-right: 14px; }
 .chip { display: inline-flex; align-items: center; gap: 6px; background: var(--bar); color: #fff; border: 0; border-radius: 14px; padding: 4px 10px; font-size: 12px; font-weight: 600; cursor: pointer; }
 .chip:hover { filter: brightness(1.1); }
+.barra-srv { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; background: var(--surface); border: 2px solid var(--bar); border-radius: 10px; padding: 10px 14px; margin-top: 10px; font-size: 13px; }
+.barra-srv .srv { display: inline; font-size: 15px; } .barra-srv .srv b { font-size: 17px; }
+.barra-srv .msg b { color: var(--ink); font-weight: 600; }
+dialog { width: min(920px, 94vw); border: 1px solid var(--border); border-radius: 12px; padding: 16px 20px; background: var(--surface); color: var(--ink); }
+dialog::backdrop { background: rgba(0,0,0,.45); }
+.dlg-cab { display: flex; justify-content: space-between; align-items: center; } .dlg-cab h3 { margin: 0; font-size: 16px; }
+.passos { font-size: 13px; padding-left: 20px; margin: 10px 0; } .passos li { margin: 3px 0; }
+textarea.sql { height: 260px; white-space: pre; font-size: 12px; }
+td.st { white-space: nowrap; } td.st .ic { vertical-align: -4px; margin-right: 4px; }
 .al .oque b { font-weight: 600; } .al .oque small { display: block; color: var(--ink-2); font-size: 12px; }
 .al .acao { color: var(--ink-2); font-size: 12px; }
 .mais { padding: 8px 14px; font-size: 12px; }
@@ -123,6 +132,8 @@ textarea { width: 100%; height: 120px; border: 1px solid var(--border); border-r
     <button class="btn" id="btnAbrirImport">Importar e-mails</button>
   </div>
 
+  <div id="barraSrv"></div>
+
   <div class="resumo" id="resumo"></div>
 
   <h2>Ação necessária <small>do mais grave para o menos grave · produção primeiro</small></h2>
@@ -136,10 +147,12 @@ textarea { width: 100%; height: 120px; border: 1px solid var(--border); border-r
     <div><h2>Crescimento de bancos <small>último dia · [space.db]-[growth]</small></h2><div id="lCrescDb"></div></div>
     <div><h2>Tabelas que mais cresceram <small>último dia · [space.tb]-[growth]</small></h2><div id="lCrescTb"></div></div>
   </div>
-  <div class="dois">
-    <div><h2>Log de transações <small>[space.lg] e alertas de threshold</small></h2><div id="lLog"></div></div>
-    <div><h2>Autogrowth <small>[database]-[autogrowth]</small></h2><div id="lAuto"></div></div>
-  </div>
+  <h2>Log de transações <small>[space.lg] e alertas de threshold</small></h2><div id="lLog"></div>
+  <h2>Autogrowth dos arquivos <small>consulta do painel e e-mail [database]-[autogrowth] · clique num servidor para gerar o script</small></h2>
+  <div id="lAuto"></div>
+
+  <h2>Backup e estado dos bancos <small>consulta "o que falta no painel" · clique num servidor para gerar</small></h2>
+  <div id="lBkp"></div>
 
   <details class="bloco"><summary>Maiores tabelas <small class="msg">([space.tb]-[ocup])</small></summary><div id="lMaiores"></div></details>
 
@@ -179,10 +192,30 @@ textarea { width: 100%; height: 120px; border: 1px solid var(--border); border-r
         <b>Log:</b> ⛔ ≥ 90% · ⚠️ ≥ 70%.
         <b>Crescimento:</b> ⚠️ banco cresceu ≥ 5% num dia ou ≥ 3x a média dos dias anteriores · ⚠️ tabela cresceu ≥ 10 GB num dia.
         <b>Autogrowth:</b> ⚠️ crescimento em % ativo.
+        <b>Consulta de autogrowth:</b> ⛔ próximo crescimento maior que o espaço livre no disco · ⛔ arquivo ≥ 98% do MAXSIZE (⚠️ ≥ 90%) ·
+        autogrowth desligado: ⚠️, ou ⛔ se o banco estiver ≥ 95% ocupado (log ≥ 70%).
+        <b>Consulta do que falta:</b> ⛔ banco SUSPECT/RECOVERY_PENDING/EMERGENCY · ⛔ AG não saudável · ⛔ sem backup full em 35 dias ·
+        ⛔ recovery FULL sem backup de log · ⚠️ full há mais de 8 dias (sem diferencial recente) · ⚠️ log há mais de 24 h ·
+        ⚠️ log preso (transação aberta, replicação, AG) · ⚠️ AUTO_SHRINK, AUTO_CLOSE ou PAGE_VERIFY diferente de CHECKSUM.
+        Em AG, os alertas de backup ficam em ⚠️ (o backup pode rodar em outra réplica) e não são avaliados na secundária.
       </div>
     </div>
   </details>
 </div>
+
+<dialog id="dlg">
+  <div class="dlg-cab"><h3 id="dlgTit"></h3><button class="link" id="dlgFechar" style="font-size:14px">✕ fechar</button></div>
+  <ol class="passos">
+    <li>Copie o script e rode no SSMS conectado em <b id="dlgSrv"></b> (resultado em <b>Grid</b>). <span class="msg">Somente consultas (SELECT): não cria nem altera nada.</span></li>
+    <li>Clique com o botão direito no resultado → <b>Copy with Headers</b> (ou Ctrl+A e Ctrl+Shift+C).</li>
+    <li>Cole no campo do passo 3 e clique em <b>Importar resultado</b>.</li>
+  </ol>
+  <textarea id="sqlTxt" readonly spellcheck="false" class="sql"></textarea>
+  <div class="linha"><button class="btn pri" id="btnCopiar">Copiar script</button><button class="btn" id="btnBaixarSql">Baixar .sql</button><span class="msg" id="msgCopia"></span></div>
+  <div style="margin-top:12px;font-weight:600;font-size:13px">3. Cole aqui o resultado</div>
+  <textarea id="resTxt" spellcheck="false" placeholder="Cole aqui o resultado copiado do SSMS (com cabeçalho)" style="height:110px"></textarea>
+  <div class="linha"><button class="btn pri" id="btnImpRes">Importar resultado</button><span class="msg" id="msgRes"></span></div>
+</dialog>
 
 <script src="exemplo-dados.js"></script>
 <script>
@@ -279,10 +312,13 @@ textarea { width: 100%; height: 120px; border: 1px solid var(--border); border-r
   const TIPOS = {
     dbOcup: 'Ocupação de bancos', volume: 'Volumes (discos)', logSpace: 'Ocupação de log', logThreshold: 'Log acima do limite',
     dbGrowth: 'Crescimento de bancos', tbGrowth: 'Crescimento de tabelas', tbOcup: 'Maiores tabelas',
-    autogrowth: 'Autogrowth', autogrowthPct: 'Autogrowth em %', outro: 'Formato não reconhecido'
+    autogrowth: 'Autogrowth', autogrowthPct: 'Autogrowth em %', outro: 'Formato não reconhecido',
+    coletaAg: 'Consulta: autogrowth dos arquivos', coletaExtra: 'Consulta: backup e estado dos bancos'
   };
   function tipoTabela(c) {
     const t = n => c.includes(n);
+    if (t('CRESCIMENTO_TIPO') && t('SERVIDOR')) return 'coletaAg';
+    if (t('RECOVERY') && t('ULTIMO_FULL') && t('SERVIDOR')) return 'coletaExtra';
     if (t('TABLE.NAME') && t('RESERVED(GROWTH.MB)')) return 'tbGrowth';
     if (t('TABLE.NAME') && t('RESERVED(MB)')) return 'tbOcup';
     if (t('GROWTH(MB)')) return 'dbGrowth';
@@ -295,10 +331,16 @@ textarea { width: 100%; height: 120px; border: 1px solid var(--border); border-r
     return 'outro';
   }
   function normalizar(tipo, cols, r) {
-    const g = (...ns) => { for (const n of ns) { const i = cols.indexOf(n); if (i >= 0) return r[i] || ''; } return ''; };
+    const g = (...ns) => { for (const n of ns) { const i = cols.indexOf(n); if (i >= 0) { const v = (r[i] || '').trim(); return /^null$/i.test(v) ? '' : v; } } return ''; };
     const n = (...ns) => numero(g(...ns));
-    const srv = g('SERVERNAME', 'SERVER.NAME'), db = g('DATABASE.NAME', 'DBNAME');
+    const srv = g('SERVERNAME', 'SERVER.NAME', 'SERVIDOR'), db = g('DATABASE.NAME', 'DBNAME', 'BANCO');
     switch (tipo) {
+      case 'coletaAg': return { srv, db, quando: g('DATA_COLETA'), arquivo: g('ARQUIVO'), tipoArq: g('TIPO_ARQUIVO'), vol: g('VOLUME'), tam: n('TAMANHO_MB'),
+        cTipo: g('CRESCIMENTO_TIPO').toUpperCase(), cVal: n('CRESCIMENTO_VALOR'), prox: n('PROXIMO_INCREMENTO_MB'), limite: n('LIMITE_MB'),
+        dTot: n('DISCO_TOTAL_MB'), dLivre: n('DISCO_LIVRE_MB') };
+      case 'coletaExtra': return { srv, db, quando: g('DATA_COLETA'), estado: g('ESTADO'), recovery: g('RECOVERY'), reuse: g('LOG_REUSE_WAIT'),
+        agPapel: g('AG_PAPEL'), agSaude: g('AG_SAUDE'), full: g('ULTIMO_FULL'), diff: g('ULTIMO_DIFF'), log: g('ULTIMO_LOG'),
+        dados: n('DADOS_MB'), logMb: n('LOG_MB'), pageVerify: g('PAGE_VERIFY'), shrink: g('AUTO_SHRINK'), close: g('AUTO_CLOSE') };
       case 'dbOcup': return { srv, db, total: n('TOTAL(MB)'), used: n('USED(MB)'), free: n('FREE(MB)'), pct: n('USED(%)') };
       case 'volume': return { srv, vol: g('VOLUME'), total: n('TOTAL'), free: n('FREE'), pct: n('PCT') };
       case 'logSpace': return { srv, db, total: n('TOTAL'), used: n('USED'), free: n('FREE'), pct: n('PCT(%)') };
@@ -313,10 +355,49 @@ textarea { width: 100%; height: 120px; border: 1px solid var(--border); border-r
   const idLinha = r => [curto(r.srv), r.db, r.schema, r.tabela, r.vol, r.arquivo].join('|').toLowerCase();
 
   // ------------------------------------------------------------------ importação
+  // resultado copiado da grade do SSMS ("Copy with Headers"): colunas separadas por TAB
+  function extrairTsv(txt) {
+    const L = txt.split(/\r?\n/), tabs = [];
+    for (let i = 0; i < L.length; i++) {
+      if (!L[i].includes('\t')) continue;
+      const cols = L[i].split('\t').map(c => c.trim().toUpperCase());
+      if (!cols.includes('SERVIDOR')) continue;
+      const rows = [];
+      for (i++; i < L.length && L[i].includes('\t'); i++) {
+        const v = L[i].split('\t');
+        if (v.map(x => x.trim().toUpperCase()).includes('SERVIDOR')) { i--; break; }   // outro cabeçalho colado em seguida
+        rows.push(v.map(x => x.trim()));
+      }
+      i--;
+      if (rows.length) tabs.push({ cols, rows });
+    }
+    return tabs;
+  }
+  // ambiente/empresa de um servidor: o que já se sabe pelos e-mails; senão, pelo nome
+  function metaServidor(srv) {
+    const k = curto(srv);
+    for (const g of Object.values(S.snap)) if (!/^coleta/.test(g.tipo) && g.amb !== '?' && g.rows.some(r => curto(r.srv) === k)) return { amb: g.amb, empresa: g.empresa };
+    for (const g of Object.values(S.cresc)) if (g.amb !== '?' && Object.values(g.dias).some(rs => rs.some(r => curto(r.srv) === k))) return { amb: g.amb, empresa: g.empresa };
+    return metaAssunto('', srv);
+  }
+  // consultas do painel: guardadas por servidor (cada importação substitui a anterior daquele servidor)
+  function guardarColeta(tipo, rows, dataPadrao, res) {
+    const porSrv = {};
+    rows.forEach(r => (porSrv[curto(r.srv)] = porSrv[curto(r.srv)] || []).push(r));
+    Object.values(porSrv).forEach(rs => {
+      const srv = rs[0].srv, d = (rs[0].quando || '').slice(0, 10) || dataPadrao, grupo = tipo + '|coleta|' + curto(srv);
+      const meta = metaServidor(srv), assunto = `Consulta do painel · ${srv}`;
+      const atual = S.snap[grupo];
+      if (!atual || atual.data <= d) S.snap[grupo] = { tipo, assunto, ...meta, data: d, quando: rs[0].quando, rows: rs };
+      S.recebidos[grupo] = { tipo, assunto, ...meta, data: S.snap[grupo].data, linhas: S.snap[grupo].rows.length };
+      res[tipo] = (res[tipo] || 0) + rs.length;
+    });
+  }
+
   function processarEmail(b, dataPadrao) {
     const d = b.data || dataPadrao, assunto = b.assunto || '(sem assunto)', res = {};
     const porTipo = {};
-    extrairTabelas(b.corpo).forEach(t => {
+    [...extrairTabelas(b.corpo), ...extrairTsv(b.corpo)].forEach(t => {
       const tipo = tipoTabela(t.cols);
       if (tipo === 'outro') {
         S.outros[d + '|' + assunto + '|' + t.cols.join(',')] = { data: d, assunto, cols: t.cols, rows: t.rows.slice(0, 500) };
@@ -326,6 +407,7 @@ textarea { width: 100%; height: 120px; border: 1px solid var(--border); border-r
       t.rows.map(r => normalizar(tipo, t.cols, r)).filter(r => r.srv).forEach(r => m.set(idLinha(r), r));
     });
     Object.entries(porTipo).forEach(([tipo, m]) => {
+      if (/^coleta/.test(tipo)) { guardarColeta(tipo, [...m.values()], d, res); return; }
       const rows = [...m.values()], meta = metaAssunto(assunto, rows[0] && rows[0].srv);
       const grupo = tipo + '|' + assunto.toLowerCase();
       if (tipo === 'dbGrowth' || tipo === 'tbGrowth') {
@@ -616,6 +698,191 @@ textarea { width: 100%; height: 120px; border: 1px solid var(--border); border-r
     return t;
   }
 
+  // ------------------------------------------------------------------ regras das consultas do painel
+  const quandoDt = s => { if (!s) return null; const d = new Date(String(s).trim().replace(' ', 'T')); return isNaN(d) ? null : d; };
+  const fmtHoras = h => h >= 48 ? `${nf.format(Math.floor(h / 24))} dias` : `${nf.format(Math.floor(h))} h`;
+  function problemasArquivos(rows, ocup = {}, logPct = {}) {
+    const out = [];
+    rows.forEach(r => {
+      const log = /^LOG/i.test(r.tipoArq), uso = log ? logPct[chave(r.srv, r.db)] : ocup[chave(r.srv, r.db)];
+      const push = p => out.push({ r, p });
+      if (r.cTipo === 'DESLIGADO') {
+        const cheio = uso != null && (log ? uso >= 70 : uso >= 95);
+        push({ cod: 'off', sev: cheio ? 'crit' : 'warn', ordem: 20, titulo: `Autogrowth desligado (${log ? 'log' : 'dados'})`,
+          det: `${gb(r.tam)}` + (uso != null ? ` · ${log ? 'log' : 'banco'} ${pctTxt(uso)} usado` : ''),
+          acao: 'Quando o arquivo encher, o banco para de gravar: ligar o autogrowth (em MB) ou acompanhar o espaço de perto.' });
+      }
+      if (r.cTipo === 'PERCENT')
+        push({ cod: 'pct', sev: 'warn', ordem: 90, titulo: `Autogrowth em % (${nf.format(r.cVal || 0)}%)`, det: `próximo crescimento ${gb(r.prox)}`, acao: 'Trocar para crescimento fixo em MB.' });
+      if (r.limite > 0 && r.tam != null) {
+        const f = r.tam / r.limite;
+        if (f >= 0.9) push({ cod: 'max', sev: f >= 0.98 ? 'crit' : 'warn', ordem: 15, titulo: 'Arquivo perto do limite (MAXSIZE)',
+          det: `${gb(r.tam)} de ${gb(r.limite)} (${pctTxt(f * 100)})`, acao: 'Aumentar o MAXSIZE ou adicionar um arquivo.' });
+      }
+      if (r.cTipo !== 'DESLIGADO' && r.prox > 0 && r.dLivre != null && r.prox > r.dLivre)
+        push({ cod: 'disco', sev: 'crit', ordem: 10, titulo: 'Próximo crescimento não cabe no disco',
+          det: `cresce ${gb(r.prox)}, o disco ${r.vol} tem ${gb(r.dLivre)} livres`, acao: 'Liberar ou expandir o disco, ou reduzir o incremento do autogrowth.' });
+    });
+    return out;
+  }
+  const REUSE = {
+    ACTIVE_TRANSACTION: 'transação aberta: ver DBCC OPENTRAN / sys.dm_tran_active_transactions',
+    REPLICATION: 'replicação atrasada: ver o Log Reader Agent', AVAILABILITY_REPLICA: 'réplica do AG atrasada: ver a fila de envio/redo',
+    DATABASE_MIRRORING: 'espelhamento atrasado', OLDEST_PAGE: 'checkpoint indireto atrasado', XTP_CHECKPOINT: 'checkpoint In-Memory atrasado'
+  };
+  function problemasBancos(rows) {
+    const out = [];
+    rows.forEach(r => {
+      if (/^tempdb$/i.test(r.db)) return;
+      const push = p => out.push({ r, p }), agora = quandoDt(r.quando) || new Date();
+      const horas = s => { const d = quandoDt(s); return d ? (agora - d) / 36e5 : null; };
+      const est = (r.estado || '').toUpperCase();
+      if (/SUSPECT|RECOVERY_PENDING|EMERGENCY/.test(est)) push({ sev: 'crit', ordem: 0, titulo: `Banco em estado ${est}`, det: 'o banco não está acessível', acao: 'Verificar o errorlog e a causa imediatamente.' });
+      else if (est === 'OFFLINE') push({ sev: 'warn', ordem: 80, titulo: 'Banco OFFLINE', det: 'confirmar se é proposital', acao: 'Se não for mais usado, avaliar remover; senão, investigar.' });
+      if (est && est !== 'ONLINE') return;
+      const papel = (r.agPapel || '').toUpperCase(), emAg = papel && papel !== 'SEM_AG', saude = (r.agSaude || '').toUpperCase();
+      if (emAg && saude && saude !== '-' && saude !== 'HEALTHY')
+        push({ sev: 'crit', ordem: 5, titulo: `AG: sincronização ${saude}`, det: `réplica ${papel}`, acao: 'Ver o dashboard do Availability Group (fila de envio/redo, conexão entre réplicas).' });
+      if (papel !== 'SECONDARY') {
+        const notaAg = emAg ? ' · em AG: o backup pode rodar em outra réplica' : '';
+        const hf = horas(r.full), hd = horas(r.diff), hl = horas(r.log);
+        if (hf == null) push({ sev: emAg ? 'warn' : 'crit', ordem: 30, titulo: 'Sem backup full nos últimos 35 dias', det: 'nenhum registro no msdb' + notaAg, acao: 'Confirmar o job de backup deste banco.' });
+        else if (hf > 8 * 24 && !(hd != null && hd <= 36)) push({ sev: 'warn', ordem: 40, titulo: `Último backup full há ${fmtHoras(hf)}`, det: (hd != null ? `último diferencial há ${fmtHoras(hd)}` : 'sem diferencial recente') + notaAg, acao: 'Confirmar o job de backup.' });
+        if (/FULL|BULK/i.test(r.recovery || '')) {
+          if (hl == null) push({ sev: emAg ? 'warn' : 'crit', ordem: 25, titulo: `Recovery ${r.recovery} sem backup de log`, det: 'sem backup de log nos últimos 35 dias: o log cresce até encher o disco' + notaAg, acao: 'Criar backup de log ou, se não precisa de restauração pontual, avaliar recovery SIMPLE.' });
+          else if (hl > 24) push({ sev: 'warn', ordem: 45, titulo: `Último backup de log há ${fmtHoras(hl)}`, det: `recovery ${r.recovery}` + notaAg, acao: 'Confirmar o job de backup de log.' });
+        }
+      }
+      const reuse = (r.reuse || '').toUpperCase();
+      if (REUSE[reuse]) push({ sev: 'warn', ordem: 35, titulo: `Log não libera espaço: ${reuse}`, det: `log ${gb(r.logMb)}`, acao: REUSE[reuse] + '.' });
+      if (/^SIM$/i.test(r.shrink || '')) push({ sev: 'warn', ordem: 95, titulo: 'AUTO_SHRINK ligado', det: 'causa fragmentação e ciclos de encolher/crescer', acao: 'Desligar o AUTO_SHRINK.' });
+      if (/^SIM$/i.test(r.close || '')) push({ sev: 'warn', ordem: 95, titulo: 'AUTO_CLOSE ligado', det: 'o banco fecha e reabre a cada conexão', acao: 'Desligar o AUTO_CLOSE.' });
+      if (r.pageVerify && !/^CHECKSUM$/i.test(r.pageVerify)) push({ sev: 'warn', ordem: 96, titulo: `PAGE_VERIFY = ${r.pageVerify}`, det: 'corrupção de página pode passar despercebida', acao: 'Usar PAGE_VERIFY CHECKSUM.' });
+    });
+    return out;
+  }
+
+  // ------------------------------------------------------------------ scripts SQL (somente leitura) gerados para o servidor clicado
+  const sqlStr = s => "N'" + String(s).replace(/'/g, "''") + "'";
+  const CAB_SQL = (titulo, srv, extra) => `/* =====================================================================
+   ${titulo}
+   Servidor: ${srv}            Gerado pelo Painel de alertas em ${new Date().toLocaleString('pt-BR')}
+   -------------------------------------------------------------------
+   SOMENTE LEITURA: apenas SELECT em views de sistema${extra}.
+   Não cria tabela, variável, procedure ou job; não altera nada.
+   Rodar conectado em ${srv}, resultado em Grid -> botão direito -> Copy with Headers.
+   (Em "Registered Servers", para um grupo, troque o nome abaixo por @@SERVERNAME.)
+   ===================================================================== */
+SET NOCOUNT ON;
+`;
+  function scriptAutogrowth(srv) {
+    return CAB_SQL('AUTOGROWTH, LIMITE (MAXSIZE) E DISCO DE CADA ARQUIVO', srv, ' (sys.master_files, sys.databases, sys.dm_os_volume_stats)') + `
+SELECT
+    ${sqlStr(srv)}                                                   AS servidor,
+    d.name                                                          AS banco,
+    CONVERT(varchar(19), GETDATE(), 126)                            AS data_coleta,
+    mf.name                                                         AS arquivo,
+    CASE mf.type WHEN 1 THEN 'LOG' ELSE 'DADOS' END                 AS tipo_arquivo,
+    vs.volume_mount_point                                           AS volume,
+    CAST(mf.size / 128.0 AS decimal(18,0))                          AS tamanho_mb,
+    CASE WHEN mf.growth = 0 THEN 'DESLIGADO'
+         WHEN mf.is_percent_growth = 1 THEN 'PERCENT'
+         ELSE 'MB' END                                              AS crescimento_tipo,
+    CASE WHEN mf.growth = 0 THEN 0
+         WHEN mf.is_percent_growth = 1 THEN mf.growth
+         ELSE CAST(mf.growth / 128.0 AS decimal(18,0)) END          AS crescimento_valor,
+    CAST(CASE WHEN mf.growth = 0 THEN 0
+              WHEN mf.is_percent_growth = 1 THEN mf.size / 128.0 * mf.growth / 100
+              ELSE mf.growth / 128.0 END AS decimal(18,0))          AS proximo_incremento_mb,
+    CASE WHEN mf.max_size = -1 OR (mf.type = 1 AND mf.max_size = 268435456) THEN -1
+         ELSE CAST(mf.max_size / 128.0 AS decimal(18,0)) END        AS limite_mb,      -- -1 = sem limite
+    CAST(vs.total_bytes / 1048576.0 AS decimal(18,0))               AS disco_total_mb,
+    CAST(vs.available_bytes / 1048576.0 AS decimal(18,0))           AS disco_livre_mb
+FROM sys.master_files AS mf
+JOIN sys.databases    AS d ON d.database_id = mf.database_id
+CROSS APPLY sys.dm_os_volume_stats(mf.database_id, mf.file_id) AS vs
+WHERE mf.type IN (0, 1)
+  AND d.state_desc = 'ONLINE'
+ORDER BY d.name, mf.type, mf.file_id;
+`;
+  }
+  function scriptFalta(srv) {
+    return CAB_SQL('O QUE OS E-MAILS NÃO MOSTRAM: ESTADO, RECOVERY, LOG, AG E BACKUPS', srv, ' e em msdb.dbo.backupset (histórico de backup)') + `
+WITH bkp AS (                       -- últimos 35 dias de histórico de backup (msdb)
+    SELECT database_name,
+           MAX(CASE WHEN type = 'D' THEN backup_finish_date END) AS ultimo_full,
+           MAX(CASE WHEN type = 'I' THEN backup_finish_date END) AS ultimo_diff,
+           MAX(CASE WHEN type = 'L' THEN backup_finish_date END) AS ultimo_log
+    FROM msdb.dbo.backupset
+    WHERE backup_finish_date > DATEADD(DAY, -35, GETDATE())
+    GROUP BY database_name
+), ag AS (                          -- vazio quando o servidor não usa Availability Group
+    SELECT drs.database_id, ars.role_desc, drs.synchronization_health_desc
+    FROM sys.dm_hadr_database_replica_states AS drs
+    JOIN sys.dm_hadr_availability_replica_states AS ars ON ars.replica_id = drs.replica_id
+    WHERE drs.is_local = 1
+), tam AS (
+    SELECT database_id,
+           SUM(CASE WHEN type = 0 THEN CAST(size AS bigint) END) / 128.0 AS dados_mb,
+           SUM(CASE WHEN type = 1 THEN CAST(size AS bigint) END) / 128.0 AS log_mb
+    FROM sys.master_files
+    GROUP BY database_id
+)
+SELECT
+    ${sqlStr(srv)}                                                   AS servidor,
+    d.name                                                          AS banco,
+    CONVERT(varchar(19), GETDATE(), 126)                            AS data_coleta,
+    d.state_desc                                                    AS estado,
+    d.recovery_model_desc                                           AS recovery,
+    d.log_reuse_wait_desc                                           AS log_reuse_wait,
+    ISNULL(ag.role_desc, 'SEM_AG')                                  AS ag_papel,
+    ISNULL(ag.synchronization_health_desc, '-')                     AS ag_saude,
+    CONVERT(varchar(19), b.ultimo_full, 126)                        AS ultimo_full,
+    CONVERT(varchar(19), b.ultimo_diff, 126)                        AS ultimo_diff,
+    CONVERT(varchar(19), b.ultimo_log, 126)                         AS ultimo_log,
+    CAST(t.dados_mb AS decimal(18,0))                               AS dados_mb,
+    CAST(t.log_mb AS decimal(18,0))                                 AS log_mb,
+    d.page_verify_option_desc                                       AS page_verify,
+    CASE WHEN d.is_auto_shrink_on = 1 THEN 'SIM' ELSE 'NAO' END     AS auto_shrink,
+    CASE WHEN d.is_auto_close_on = 1 THEN 'SIM' ELSE 'NAO' END      AS auto_close
+FROM sys.databases AS d
+LEFT JOIN bkp AS b  ON b.database_name = d.name
+LEFT JOIN ag        ON ag.database_id = d.database_id
+LEFT JOIN tam AS t  ON t.database_id = d.database_id
+WHERE d.database_id <> 2            -- tempdb
+  AND d.source_database_id IS NULL  -- ignora database snapshots
+ORDER BY d.name;
+`;
+  }
+  let dlgTipo = '';
+  function abrirScript(tipo) {
+    const srv = S.cfg.srvNome || S.cfg.srv; dlgTipo = tipo;
+    $('dlgTit').textContent = tipo === 'ag' ? 'Script: autogrowth dos arquivos' : 'Script: o que falta no painel (backup, recovery, log, AG)';
+    $('dlgSrv').textContent = srv;
+    $('sqlTxt').value = tipo === 'ag' ? scriptAutogrowth(srv) : scriptFalta(srv);
+    $('msgCopia').textContent = ''; $('msgRes').textContent = ''; $('resTxt').value = '';
+    $('dlg').showModal(); $('sqlTxt').scrollTop = 0;
+  }
+  async function copiarScript() {
+    const t = $('sqlTxt').value;
+    try { await navigator.clipboard.writeText(t); }
+    catch (e) { $('sqlTxt').select(); document.execCommand('copy'); }
+    $('msgCopia').textContent = 'Copiado. Cole no SSMS e rode (F5).';
+  }
+  function baixarScript() {
+    const a = document.createElement('a'), srv = curto(S.cfg.srvNome || S.cfg.srv);
+    a.href = URL.createObjectURL(new Blob([$('sqlTxt').value], { type: 'text/plain' }));
+    a.download = `${dlgTipo === 'ag' ? 'autogrowth' : 'o-que-falta'}-${srv}.sql`; a.click();
+  }
+  function importarResultado() {
+    const txt = $('resTxt').value; if (!txt.trim()) { $('msgRes').textContent = 'Cole o resultado primeiro.'; return; }
+    const antes = JSON.stringify(Object.keys(S.recebidos));
+    const msg = importarBlocos([{ data: null, assunto: 'Consulta do painel', corpo: txt }], hoje());
+    const ok = JSON.stringify(Object.keys(S.recebidos)) !== antes || /Consulta:/.test(msg);
+    $('msgRes').textContent = ok ? msg + ' Pode fechar esta janela.' : 'Não reconheci o resultado. Copie com cabeçalho ("Copy with Headers") o resultado inteiro do script.';
+    $('msgImport').textContent = msg;
+  }
+
   // ------------------------------------------------------------------ alertas
   function gerarAlertas() {
     const A = [], add = (sev, amb, srv, obj, oque, det, acao, ordem) => A.push({ sev, amb, srv, obj, oque, det, acao, ordem: ordem == null ? 999 : ordem });
@@ -674,7 +941,21 @@ textarea { width: 100%; height: 120px; border: 1px solid var(--border); border-r
         'Confirmar se é carga esperada; avaliar expurgo, compressão ou particionamento.', 60));
 
     const pctPorDb = {};
-    fotos('autogrowthPct').forEach(r => { const k = r.srv + '|' + r.db; (pctPorDb[k] = pctPorDb[k] || { ...r, arqs: [] }).arqs.push(r.arquivo); });
+    fotos('autogrowthPct').forEach(r => { const k = chave(r.srv, r.db); (pctPorDb[k] = pctPorDb[k] || { ...r, arqs: [] }).arqs.push(r.arquivo); });
+    // ---- consulta de autogrowth (por arquivo) — agrupa por banco + problema
+    const ocup = {}; fotos('dbOcup').forEach(r => ocup[chave(r.srv, r.db)] = r.pct);
+    const logPct = {}; fotos('logSpace').forEach(r => logPct[chave(r.srv, r.db)] = r.pct);
+    const probAg = {};
+    problemasArquivos(fotos('coletaAg'), ocup, logPct).forEach(({ r, p }) => {
+      const k = chave(r.srv, r.db) + '|' + p.cod, x = probAg[k] || (probAg[k] = { r, p, arqs: [] });
+      x.arqs.push(r.arquivo); if (p.sev === 'crit') x.p = p;
+    });
+    Object.values(probAg).forEach(({ r, p, arqs }) => {
+      if (p.cod === 'pct' && pctPorDb[chave(r.srv, r.db)]) return;   // já veio pelo e-mail
+      add(p.sev, r.amb, r.srv, r.db, p.titulo, `${arqs.length > 1 ? arqs.length + ' arquivos: ' : 'arquivo '}${arqs.slice(0, 4).join(', ')}${arqs.length > 4 ? '…' : ''} · ${p.det}`, p.acao, p.ordem);
+    });
+    // ---- consulta de backup e estado (por banco)
+    problemasBancos(fotos('coletaExtra')).forEach(({ r, p }) => add(p.sev, r.amb, r.srv, r.db, p.titulo, p.det, p.acao, p.ordem));
     Object.values(pctPorDb).forEach(r => add('warn', r.amb, r.srv, r.db, 'Autogrowth em % ativo', `arquivos: ${r.arqs.join(', ')}`, 'Trocar para crescimento fixo em MB.', 90));
 
     const ps = { crit: 0, warn: 1 };
@@ -699,7 +980,19 @@ textarea { width: 100%; height: 120px; border: 1px solid var(--border); border-r
     const emps = [...new Set(Object.values(S.recebidos).map(r => r.empresa))].sort();
     $('fEmp').innerHTML = '<option value="">Todas</option>' + emps.map(e => `<option value="${esc(e)}" ${e === S.cfg.empresa ? 'selected' : ''}>${esc(e === '?' ? 'não identificada' : e)}</option>`).join('');
     if ($('fBusca').value !== (S.cfg.busca || '')) $('fBusca').value = S.cfg.busca || '';
-    $('fSrv').innerHTML = S.cfg.srv ? `<button class="chip" id="btnLimpaSrv" title="Clique para voltar a ver todos">Servidor: ${esc(S.cfg.srvNome || S.cfg.srv)} ✕</button>` : '';
+    if (S.cfg.srv) {
+      const cAg = S.snap['coletaAg|coleta|' + S.cfg.srv], cEx = S.snap['coletaExtra|coleta|' + S.cfg.srv];
+      const st = c => c ? `<b>${dataBR(c.data)}</b>${difDias(c.data, hoje()) > 7 ? ' (antiga)' : ''}` : 'ainda não rodada';
+      const m = metaServidor(S.cfg.srvNome || S.cfg.srv);
+      $('barraSrv').innerHTML = `<div class="barra-srv">${srvHtml(S.cfg.srvNome || S.cfg.srv)} ${badge(m.amb)}
+        <span class="msg">Consulta de autogrowth: ${st(cAg)} · Consulta do que falta: ${st(cEx)}</span>
+        <span style="flex:1"></span>
+        <button class="btn pri" data-script="ag" title="Gera um SELECT para ver autogrowth, MAXSIZE e disco de cada arquivo">📋 Script de autogrowth</button>
+        <button class="btn pri" data-script="falta" title="Gera um SELECT para ver backups, recovery, log, AG e estado dos bancos">📋 Script do que falta</button>
+        <button class="btn" id="btnFechaSrv" title="Voltar a ver todos os servidores (ou Esc, ou clicar de novo no item)">✕ ver todos</button></div>`;
+      $('barraSrv').querySelectorAll('[data-script]').forEach(b => b.onclick = () => abrirScript(b.dataset.script));
+      $('btnFechaSrv').onclick = () => { S.cfg.srv = ''; S.cfg.srvNome = ''; salvar(); render(); };
+    } else $('barraSrv').innerHTML = '';
 
     const rec = Object.values(S.recebidos), ultima = rec.map(r => r.data).sort().pop();
     $('meta').textContent = rec.length ? `${rec.length} relatório(s) importado(s) · mais recente de ${dataBR(ultima)}` : 'Nenhum e-mail importado ainda';
@@ -757,10 +1050,44 @@ textarea { width: 100%; height: 120px; border: 1px solid var(--border); border-r
       valor: pctTxt(r.pct), extra: `${gb(r.used)} de ${gb(r.total)}` })), 'Sem e-mail de log importado.', 8);
 
     // autogrowth
-    const ag = [...fotos('autogrowth').map(r => ({ ...r, sit: `listado (${r.seg})` })), ...fotos('autogrowthPct').map(r => ({ ...r, sit: `crescimento em %: ${r.status}` }))];
-    $('lAuto').innerHTML = ag.length ? `<table><thead><tr><th>Servidor</th><th>Banco</th><th>Arquivo</th><th>Situação</th></tr></thead><tbody>` +
-      ag.map(r => `<tr${attrSrv(r.srv)}><td>${srvHtml(r.srv)} ${badge(r.amb)}</td><td>${esc(r.db)}</td><td>${esc(r.arquivo)}</td><td>${esc(r.sit)}</td></tr>`).join('') + '</tbody></table>'
-      : '<div class="vazio">Sem e-mail de autogrowth importado.</div>';
+    const ps = { crit: 0, warn: 1, ok: 2 }, pior = l => l.reduce((a, x) => ps[x.p.sev] < ps[a.p.sev] ? x : a, l[0]);
+    const tabela = (id, cab, linhas, lim, vazio) => {
+      if (!linhas.length) return `<div class="vazio">${vazio}</div>`;
+      const vis = verTodos.has(id) ? linhas : linhas.slice(0, lim);
+      return `<table><thead><tr>${cab.map(c => `<th${c.n ? ' class="n"' : ''}>${c.t}</th>`).join('')}</tr></thead><tbody>${vis.map(l => l.html).join('')}</tbody></table>` +
+        (linhas.length > lim && !verTodos.has(id) ? `<div class="mais"><button class="link" data-mais="${id}">mostrar todos (${linhas.length})</button></div>` : '');
+    };
+    const sitHtml = (sev, txt) => `<td class="st">${ic(sev)}${esc(txt)}</td>`;
+
+    // autogrowth: consulta do painel (por arquivo) + e-mails
+    const ocupM = {}; dbs.forEach(r => ocupM[chave(r.srv, r.db)] = r.pct);
+    const logM = {}; fotos('logSpace').forEach(r => logM[chave(r.srv, r.db)] = r.pct);
+    const arqs = fotos('coletaAg'), pArq = problemasArquivos(arqs, ocupM, logM);
+    const linhasAg = arqs.map(r => {
+      const l = pArq.filter(x => x.r === r), w = l.length ? pior(l) : null, sev = w ? w.p.sev : 'ok';
+      const cresc = r.cTipo === 'DESLIGADO' ? 'desligado' : r.cTipo === 'PERCENT' ? `${nf.format(r.cVal || 0)}% (${gb(r.prox)})` : gb(r.cVal);
+      return { o: ps[sev], html: `<tr${attrSrv(r.srv)}><td>${srvHtml(r.srv)} ${badge(r.amb)}</td><td>${esc(r.db)}<br><small>${esc(r.arquivo)} · ${esc(r.tipoArq)}</small></td>
+        <td class="n">${gb(r.tam)}</td><td class="n">${esc(cresc)}</td><td class="n">${r.limite > 0 ? gb(r.limite) : 'sem limite'}</td><td class="n">${gb(r.dLivre)}<br><small>${esc(r.vol)}</small></td>
+        ${sitHtml(sev, w ? w.p.titulo : 'OK')}</tr>` };
+    });
+    const linhasMail = [...fotos('autogrowth').map(r => ({ ...r, sev: 'sem', sit: `listado no e-mail (${r.seg})` })), ...fotos('autogrowthPct').map(r => ({ ...r, sev: 'warn', sit: `crescimento em %: ${r.status}` }))]
+      .map(r => ({ o: ps[r.sev] == null ? 2 : ps[r.sev], html: `<tr${attrSrv(r.srv)}><td>${srvHtml(r.srv)} ${badge(r.amb)}</td><td>${esc(r.db)}<br><small>${esc(r.arquivo)}</small></td><td></td><td></td><td></td><td></td>${sitHtml(r.sev, r.sit)}</tr>` }));
+    const todasAg = [...linhasAg, ...linhasMail].sort((a, b) => a.o - b.o);
+    $('lAuto').innerHTML = tabela('auto', [{ t: 'Servidor' }, { t: 'Banco / arquivo' }, { t: 'Tamanho', n: 1 }, { t: 'Cresce', n: 1 }, { t: 'Limite', n: 1 }, { t: 'Disco livre', n: 1 }, { t: 'Situação' }],
+      todasAg, 10, 'Sem dados de autogrowth. Clique num servidor e use <b>📋 Script de autogrowth</b>.');
+
+    // backup e estado: consulta do painel (por banco)
+    const bks = fotos('coletaExtra'), pDb = problemasBancos(bks);
+    const quando = s => { const d = quandoDt(s); return d ? d.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—'; };
+    const linhasBk = bks.map(r => {
+      const l = pDb.filter(x => x.r === r), w = l.length ? pior(l) : null, sev = w ? w.p.sev : 'ok';
+      const ag = r.agPapel && r.agPapel !== 'SEM_AG' ? `${r.agPapel}${r.agSaude && r.agSaude !== '-' ? ' · ' + r.agSaude : ''}` : '—';
+      return { o: ps[sev], html: `<tr${attrSrv(r.srv)}><td>${srvHtml(r.srv)} ${badge(r.amb)}</td><td>${esc(r.db)}<br><small>${esc(r.estado)} · ${esc(r.recovery)}</small></td>
+        <td class="n">${quando(r.full)}</td><td class="n">${quando(r.diff)}</td><td class="n">${quando(r.log)}</td><td><small>${esc(r.reuse)}</small></td><td><small>${esc(ag)}</small></td>
+        ${sitHtml(sev, w ? w.p.titulo + (l.length > 1 ? ` (+${l.length - 1})` : '') : 'OK')}</tr>` };
+    }).sort((a, b) => a.o - b.o);
+    $('lBkp').innerHTML = tabela('bkp', [{ t: 'Servidor' }, { t: 'Banco' }, { t: 'Último full', n: 1 }, { t: 'Último diff', n: 1 }, { t: 'Último log', n: 1 }, { t: 'Log aguardando' }, { t: 'AG' }, { t: 'Situação' }],
+      linhasBk, 12, 'Ainda sem dados. Clique num servidor e use <b>📋 Script do que falta</b> para ver backups, recovery, log e AG.');
 
     // maiores tabelas
     const mt = fotos('tbOcup').sort((a, b) => b.mb - a.mb), maxMt = Math.max(1, ...mt.map(r => r.mb));
@@ -803,7 +1130,11 @@ textarea { width: 100%; height: 120px; border: 1px solid var(--border); border-r
     S.cfg.srv = k; S.cfg.srvNome = el.dataset.srv; salvar(); render();
     window.scrollTo({ top: 0, behavior: 'smooth' });
   });
-  addEventListener('keydown', e => { if (e.key === 'Escape' && S.cfg.srv) limparSrv(); });
+  addEventListener('keydown', e => { if (e.key === 'Escape' && S.cfg.srv && !$('dlg').open) limparSrv(); });
+  $('dlgFechar').onclick = () => $('dlg').close();
+  $('btnCopiar').onclick = copiarScript;
+  $('btnBaixarSql').onclick = baixarScript;
+  $('btnImpRes').onclick = importarResultado;
   $('btnAbrirImport').onclick =() => { $('painelImport').open = true; $('painelImport').scrollIntoView({ behavior: 'smooth' }); };
   $('fileIn').onchange = e => { importarArquivos(e.target.files); e.target.value = ''; };
   $('dirIn').onchange = e => { importarArquivos(e.target.files, true); e.target.value = ''; };
