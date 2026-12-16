@@ -10,6 +10,15 @@ Abra **painel.html** no navegador. Nada a instalar, nada roda no servidor além 
    aceita corpo em texto, HTML com tabela, quoted-printable/base64 e anexos .txt), ou um **.txt** do Outlook
    clássico (*Arquivo → Salvar Como → Somente Texto*), ou cole um e-mail. O filtro "Assunto contém" vale para todos.
 
+### Formatos de e-mail reconhecidos (pelas colunas do cabeçalho)
+| Colunas | Uso no painel |
+|---|---|
+| `SERVERNAME DATABASE.NAME SCHEMA.NAME TABLE.NAME ROWS(GROWTH) RESERVED(GROWTH.MB)` | top tabelas + crescimento mínimo do banco |
+| `SERVERNAME DATABASE.NAME TOTAL(MB) GROWTH(MB) GROWTH(%)` | crescimento real do banco/dia + alerta de crescimento ≥ 3x a média |
+| qualquer outra tabela com linha de `-----` | guardada em "Outros alertas" (sem regra automática ainda) |
+
+Linhas e cabeçalhos quebrados pelo e-mail são juntados automaticamente.
+
 Repita a coleta de tempos em tempos (ex.: semanal): com 2+ coletas em dias diferentes o painel passa a usar o
 **crescimento real** do banco em vez do valor mínimo vindo do e-mail.
 
