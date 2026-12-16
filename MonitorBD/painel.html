@@ -119,7 +119,8 @@ textarea { width: 100%; height: 120px; border: 1px solid var(--border); border-r
     <input type="search" id="fBusca" placeholder="Buscar servidor ou banco" style="width:220px">
     <span id="fSrv"></span>
     <span style="flex:1"></span>
-    <button class="btn pri" id="btnAbrirImport">Importar e-mails</button>
+    <button class="btn pri" id="btnPasta" title="Relê a pasta dos e-mails (e as subpastas) e importa só os arquivos novos">⟳ Atualizar da pasta</button>
+    <button class="btn" id="btnAbrirImport">Importar e-mails</button>
   </div>
 
   <div class="resumo" id="resumo"></div>
@@ -145,8 +146,13 @@ textarea { width: 100%; height: 120px; border: 1px solid var(--border); border-r
   <details class="bloco" id="painelImport">
     <summary>Importar e-mails · e-mails importados · backup</summary>
     <div>
-      <div class="drop" id="drop">Arraste aqui os e-mails (<b>.txt</b> ou <b>.eml</b>, vários de uma vez) ou
-        <label class="link" style="font-size:13px">clique para escolher<input type="file" id="fileIn" accept=".txt,.eml" multiple hidden></label>.
+      <div class="linha" style="margin:0 0 10px">
+        <button class="btn pri" id="btnPasta2">⟳ Atualizar da pasta</button>
+        <span class="msg" id="nomePasta"></span>
+        <label class="link" style="font-size:12px" title="Escolha a pasta principal: as subpastas também são lidas">ou escolher pasta (sem lembrar)<input type="file" id="dirIn" webkitdirectory multiple hidden></label>
+      </div>
+      <div class="drop" id="drop">Arraste aqui os e-mails ou pastas inteiras (<b>.msg</b>, <b>.eml</b> ou <b>.txt</b>) ou
+        <label class="link" style="font-size:13px">clique para escolher arquivos<input type="file" id="fileIn" accept=".txt,.eml,.msg" multiple hidden></label>.
         <div class="msg" style="margin-top:6px">Data usada quando o arquivo não informa: <input type="date" id="dtPadrao" style="border:1px solid var(--border);border-radius:6px;padding:2px 6px;background:var(--page)"></div>
       </div>
       <div class="msg" id="msgImport" style="margin-top:8px"></div>
@@ -212,7 +218,7 @@ textarea { width: 100%; height: 120px; border: 1px solid var(--border); border-r
   // ------------------------------------------------------------------ estado (fica neste navegador)
   // snap: última versão de cada e-mail "foto" (ocupação, volume, log...) · cresc: e-mails de crescimento por dia
   // hist: ocupação de cada banco por dia (para calcular crescimento real) · recebidos: controle das importações
-  const novo = () => ({ snap: {}, cresc: {}, hist: {}, outros: {}, recebidos: {}, cfg: { amb: '', empresa: '', busca: '' } });
+  const novo = () => ({ snap: {}, cresc: {}, hist: {}, outros: {}, recebidos: {}, arquivos: {}, cfg: { amb: '', empresa: '', busca: '' } });
   let S;
   try { S = JSON.parse(localStorage.getItem(CHAVE)); } catch (e) { S = null; }
   if (S) S = Object.assign(novo(), S);
@@ -441,16 +447,142 @@ textarea { width: 100%; height: 120px; border: 1px solid var(--border); border-r
     const dt = h.date ? new Date(h.date.replace(/\s*\([^)]*\)\s*$/, '')) : null;
     return { data: dt && !isNaN(dt) ? fmtData(dt) : null, assunto: palavrasMime(h.subject), corpo };
   }
-  async function importarArquivos(files) {
-    const validos = [...files].filter(f => /\.(txt|eml)$/i.test(f.name));
-    $('painelImport').open = true;
-    if (!validos.length) { $('msgImport').textContent = 'Use arquivos .txt ou .eml (.msg do Outlook clássico não é lido: salve como texto).'; return; }
-    const blocos = [];
-    for (const f of validos) {
-      if (/\.eml$/i.test(f.name)) blocos.push(lerEml(new Uint8Array(await f.arrayBuffer())));
-      else blocos.push(...blocosDeTexto(await lerArquivoTexto(f), f.name));
+  // .msg do Outlook: arquivo "Compound File" (OLE). Lê assunto, corpo (texto ou HTML) e data de entrega.
+  function lerCfb(u8) {
+    const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+    const u16 = o => dv.getUint16(o, true), u32 = o => dv.getUint32(o, true);
+    if (u32(0) !== 0xE011CFD0 || u32(4) !== 0xE11AB1A1) throw new Error('não é um .msg do Outlook');
+    const ss = 1 << u16(0x1E), mss = 1 << u16(0x20), corte = u32(0x38);
+    const off = s => (s + 1) * ss, porSetor = ss / 4, FIM = 0xFFFFFFFE;
+    // DIFAT -> FAT
+    const difat = []; for (let i = 0; i < 109; i++) difat.push(u32(0x4C + i * 4));
+    for (let s = u32(0x44), n = u32(0x48); n-- > 0 && s < FIM;) {
+      for (let i = 0; i < porSetor - 1; i++) difat.push(u32(off(s) + i * 4));
+      s = u32(off(s) + (porSetor - 1) * 4);
     }
-    $('msgImport').textContent = importarBlocos(blocos, $('dtPadrao').value || hoje());
+    const fat = [];
+    difat.slice(0, u32(0x2C)).forEach(s => { if (s < FIM) for (let i = 0; i < porSetor; i++) fat.push(u32(off(s) + i * 4)); });
+    const cadeia = (s, tab) => { const r = []; while (s < FIM && r.length <= tab.length) { r.push(s); s = tab[s]; } return r; };
+    const lerCadeia = s => { const c = cadeia(s, fat), out = new Uint8Array(c.length * ss); c.forEach((x, i) => out.set(u8.subarray(off(x), off(x) + ss), i * ss)); return out; };
+    // diretório
+    const dir = lerCadeia(u32(0x30)), ddv = new DataView(dir.buffer), ent = [];
+    for (let o = 0; o + 128 <= dir.length; o += 128) {
+      const nl = ddv.getUint16(o + 0x40, true);
+      ent.push({ nome: new TextDecoder('utf-16le').decode(dir.subarray(o, o + Math.max(0, nl - 2))), tipo: dir[o + 0x42],
+        esq: ddv.getUint32(o + 0x44, true), dir: ddv.getUint32(o + 0x48, true), filho: ddv.getUint32(o + 0x4C, true),
+        ini: ddv.getUint32(o + 0x74, true), tam: ddv.getUint32(o + 0x78, true) });
+    }
+    const raiz = ent[0], miniStream = raiz && raiz.ini < FIM ? lerCadeia(raiz.ini) : new Uint8Array(0);
+    const miniFat = []; if (u32(0x40)) { const m = lerCadeia(u32(0x3C)), mdv = new DataView(m.buffer); for (let i = 0; i < m.length; i += 4) miniFat.push(mdv.getUint32(i, true)); }
+    const conteudo = e => {
+      if (e.tam < corte) { const c = cadeia(e.ini, miniFat), out = new Uint8Array(c.length * mss); c.forEach((x, i) => out.set(miniStream.subarray(x * mss, x * mss + mss), i * mss)); return out.subarray(0, e.tam); }
+      return lerCadeia(e.ini).subarray(0, e.tam);
+    };
+    // só os fluxos de 1º nível (ignora anexos e destinatários)
+    const topo = {}, visit = i => { if (i >= ent.length || i >= FIM) return; const e = ent[i]; if (e.tipo === 2) topo[e.nome.toUpperCase()] = e; visit(e.esq); visit(e.dir); };
+    visit(raiz.filho);
+    return { ler: nome => topo[nome.toUpperCase()] ? conteudo(topo[nome.toUpperCase()]) : null };
+  }
+  function lerMsg(u8) {
+    const c = lerCfb(u8), prop = id => {
+      const w = c.ler(`__substg1.0_${id}001F`); if (w) return new TextDecoder('utf-16le').decode(w).replace(/\0+$/, '');
+      const a = c.ler(`__substg1.0_${id}001E`); if (a) return new TextDecoder('windows-1252').decode(a).replace(/\0+$/, '');
+      return '';
+    };
+    let corpo = prop('1000');
+    if (!corpo.trim()) {
+      const h = c.ler('__substg1.0_10130102') || c.ler('__substg1.0_1013001F');
+      if (h) {
+        const cs = (binStr(h.subarray(0, 2000)).match(/charset=["']?([\w-]+)/i) || [])[1];
+        let html; try { html = new TextDecoder(cs || 'utf-8', { fatal: !cs }).decode(h); } catch (e) { html = new TextDecoder('windows-1252').decode(h); }
+        corpo = htmlParaTexto(html);
+      }
+    }
+    // data: entrega (0E06) > envio (0039) > criação (3007), FILETIME no stream de propriedades
+    let ts = null; const p = c.ler('__properties_version1.0');
+    if (p) {
+      const pdv = new DataView(p.buffer, p.byteOffset, p.byteLength), datas = {};
+      for (let o = 32; o + 16 <= p.length; o += 16) {
+        const tag = pdv.getUint32(o, true);
+        if ((tag & 0xFFFF) === 0x0040) datas[(tag >>> 16).toString(16).toUpperCase().padStart(4, '0')] = (pdv.getUint32(o + 12, true) * 4294967296 + pdv.getUint32(o + 8, true)) / 1e4 - 11644473600000;
+      }
+      ts = datas['0E06'] || datas['0039'] || datas['3007'] || null;
+    }
+    return { data: ts ? fmtData(new Date(ts)) : null, ts, assunto: prop('0037'), corpo };
+  }
+
+  // arquivos já importados (nome + tamanho + data do arquivo): ao reler a pasta, só os novos entram
+  const idArq = f => `${f.webkitRelativePath || f.caminho || f.name}|${f.size}|${f.lastModified}`;
+  async function importarArquivos(files, soNovos) {
+    S.arquivos = S.arquivos || {};
+    const todos = [...files].filter(f => /\.(txt|eml|msg)$/i.test(f.name));
+    const validos = soNovos ? todos.filter(f => !S.arquivos[idArq(f)]) : todos;
+    $('painelImport').open = true;
+    if (!todos.length) { $('msgImport').textContent = 'Nenhum arquivo .msg, .eml ou .txt encontrado.'; return; }
+    if (!validos.length) { $('msgImport').textContent = `Nenhum e-mail novo: os ${nf.format(todos.length)} arquivo(s) da pasta já tinham sido importados.`; return; }
+    $('msgImport').textContent = `Lendo ${nf.format(validos.length)} arquivo(s)…`;
+    const blocos = [], erros = [];
+    for (const f of validos) {
+      try {
+        if (/\.msg$/i.test(f.name)) blocos.push(lerMsg(new Uint8Array(await f.arrayBuffer())));
+        else if (/\.eml$/i.test(f.name)) blocos.push(lerEml(new Uint8Array(await f.arrayBuffer())));
+        else blocos.push(...blocosDeTexto(await lerArquivoTexto(f), f.name));
+        S.arquivos[idArq(f)] = hoje();
+      } catch (e) { erros.push(`${f.name} (${e.message})`); }
+    }
+    // mais antigo primeiro: assim o e-mail mais recente de cada assunto é o que fica
+    blocos.forEach((b, i) => b.ord = b.ts || (b.data ? diaUTC(b.data) : 0) || i);
+    blocos.sort((a, b) => a.ord - b.ord);
+    const lim = fmtData(new Date(Date.now() - 120 * 864e5));             // esquece registros com mais de 120 dias
+    Object.keys(S.arquivos).forEach(k => { if (S.arquivos[k] < lim) delete S.arquivos[k]; });
+    $('msgImport').textContent = (soNovos ? `${nf.format(validos.length)} novo(s) de ${nf.format(todos.length)} arquivo(s) na pasta. ` : '') +
+      importarBlocos(blocos, $('dtPadrao').value || hoje()) + (erros.length ? ` Não lidos: ${erros.join('; ')}.` : '');
+  }
+
+  // pasta: lembrada no navegador (IndexedDB); "Atualizar" relê a pasta e as subpastas e importa só os novos
+  const idb = (modo, fn) => new Promise((ok, erro) => {
+    const r = indexedDB.open('monitorbd', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('k');
+    r.onerror = () => erro(r.error);
+    r.onsuccess = () => { const tx = r.result.transaction('k', modo), q = fn(tx.objectStore('k')); tx.oncomplete = () => ok(q && q.result); tx.onerror = () => erro(tx.error); };
+  });
+  const pastaGuardada = () => idb('readonly', s => s.get('pasta')).catch(() => null);
+  async function arquivosDaPasta(h, caminho = '') {
+    const r = [];
+    for await (const e of h.values()) {
+      if (e.kind === 'directory') r.push(...await arquivosDaPasta(e, caminho + e.name + '/'));
+      else if (/\.(txt|eml|msg)$/i.test(e.name)) { const f = await e.getFile(); f.caminho = caminho + e.name; r.push(f); }
+    }
+    return r;
+  }
+  async function lerPasta(trocar) {
+    if (!window.showDirectoryPicker) { $('dirIn').click(); return; }          // navegador sem suporte: escolhe a pasta a cada vez
+    try {
+      let h = trocar ? null : await pastaGuardada();
+      if (h && (await h.requestPermission({ mode: 'read' })) !== 'granted') h = null;
+      if (!h) { h = await window.showDirectoryPicker({ id: 'monitorbd', mode: 'read' }); await idb('readwrite', s => s.put(h, 'pasta')).catch(() => {}); }
+      $('painelImport').open = true; $('msgImport').textContent = `Procurando e-mails em "${h.name}"…`;
+      await importarArquivos(await arquivosDaPasta(h), true);
+      mostrarPasta();
+    } catch (e) { if (e.name !== 'AbortError') { $('msgImport').textContent = 'Não consegui abrir a pasta: ' + e.message + '. Use "Escolher pasta" abaixo.'; $('painelImport').open = true; } }
+  }
+  async function mostrarPasta() {
+    const h = await pastaGuardada();
+    $('nomePasta').innerHTML = h ? `Pasta: <b>${esc(h.name)}</b> · <button class="link" id="btnTrocaPasta">trocar pasta</button>` : '';
+    if ($('btnTrocaPasta')) $('btnTrocaPasta').onclick = () => lerPasta(true);
+  }
+  // arrastar uma pasta inteira para a tela
+  async function entradasArrastadas(items) {
+    const ler = e => new Promise(ok => {
+      if (e.isFile) e.file(f => { f.caminho = e.fullPath; ok([f]); }, () => ok([]));
+      else if (e.isDirectory) {
+        const rd = e.createReader(), tudo = [];
+        const lote = () => rd.readEntries(async es => { if (!es.length) { ok((await Promise.all(tudo.map(ler))).flat()); return; } tudo.push(...es); lote(); }, () => ok([]));
+        lote();
+      } else ok([]);
+    });
+    const es = [...items].map(i => i.webkitGetAsEntry && i.webkitGetAsEntry()).filter(Boolean);
+    return (await Promise.all(es.map(ler))).flat();
   }
 
   // ------------------------------------------------------------------ dados filtrados (ambiente / empresa / busca)
@@ -571,7 +703,7 @@ textarea { width: 100%; height: 120px; border: 1px solid var(--border); border-r
 
     const rec = Object.values(S.recebidos), ultima = rec.map(r => r.data).sort().pop();
     $('meta').textContent = rec.length ? `${rec.length} relatório(s) importado(s) · mais recente de ${dataBR(ultima)}` : 'Nenhum e-mail importado ainda';
-    $('faixa').innerHTML = !rec.length ? '<div class="faixa">Comece em <b>Importar e-mails</b>: arraste os .txt ou .eml dos alertas.</div>' : '';
+    $('faixa').innerHTML = !rec.length ? '<div class="faixa">Comece em <b>⟳ Atualizar da pasta</b> e escolha a pasta onde o seu script salva os .msg (as subpastas também são lidas).</div>' : '';
 
     const alertas = gerarAlertas(), T = taxas();
     const vols = fotos('volume'), dbs = fotos('dbOcup'), logs = [...fotos('logSpace'), ...fotos('logThreshold')];
@@ -648,7 +780,7 @@ textarea { width: 100%; height: 120px; border: 1px solid var(--border); border-r
           <td><button class="link" data-rem="${esc(k)}">remover</button></td></tr>`; }).join('') + '</tbody></table>'
       : '<div class="vazio">Nenhum e-mail importado.</div>';
     $('tRecebidos').querySelectorAll('[data-rem]').forEach(b => b.onclick = () => {
-      const k = b.dataset.rem; delete S.recebidos[k]; delete S.snap[k]; delete S.cresc[k]; salvar(); render();
+      const k = b.dataset.rem; delete S.recebidos[k]; delete S.snap[k]; delete S.cresc[k]; S.arquivos = {}; salvar(); render();
     });
     const outros = Object.entries(S.outros).sort((a, b) => b[1].data.localeCompare(a[1].data));
     $('secOutros').innerHTML = outros.length ? `<h2>Formatos ainda sem regra <small>guardados para consulta</small></h2><table><thead><tr><th class="n">Data</th><th>Assunto</th><th>Colunas</th><th class="n">Linhas</th></tr></thead><tbody>` +
@@ -674,8 +806,16 @@ textarea { width: 100%; height: 120px; border: 1px solid var(--border); border-r
   addEventListener('keydown', e => { if (e.key === 'Escape' && S.cfg.srv) limparSrv(); });
   $('btnAbrirImport').onclick =() => { $('painelImport').open = true; $('painelImport').scrollIntoView({ behavior: 'smooth' }); };
   $('fileIn').onchange = e => { importarArquivos(e.target.files); e.target.value = ''; };
+  $('dirIn').onchange = e => { importarArquivos(e.target.files, true); e.target.value = ''; };
+  $('btnPasta').onclick = $('btnPasta2').onclick = () => lerPasta(false);
+  mostrarPasta();
   addEventListener('dragover', e => e.preventDefault());
-  addEventListener('drop', e => { e.preventDefault(); if (e.dataTransfer.files.length) importarArquivos(e.dataTransfer.files); });
+  addEventListener('drop', async e => {
+    e.preventDefault();
+    const temPasta = [...e.dataTransfer.items].some(i => i.webkitGetAsEntry && (i.webkitGetAsEntry() || {}).isDirectory);
+    if (temPasta) importarArquivos(await entradasArrastadas(e.dataTransfer.items), true);
+    else if (e.dataTransfer.files.length) importarArquivos(e.dataTransfer.files);
+  });
   $('btnColar').onclick = () => {
     const txt = $('txtColado').value; if (!txt.trim()) return;
     $('msgImport').textContent = importarBlocos(blocosDeTexto(txt, null, $('assuntoColado').value.trim()), $('dtPadrao').value || hoje());
