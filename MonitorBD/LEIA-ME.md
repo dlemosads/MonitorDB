@@ -6,8 +6,9 @@ Abra **painel.html** no navegador. Nada a instalar, nada roda no servidor além 
 1. **Coleta** — rode `coleta-dba.sql` no SSMS (pode ser num grupo do Registered Servers),
    botão direito no resultado → *Copy with Headers* → cole em "Importar dados → Coleta".
    Uma linha por arquivo: tamanho, uso, autogrowth, MAXSIZE, disco, recovery, log_reuse_wait e últimos backups.
-2. **E-mails de crescimento** — no Outlook, selecione os e-mails → *Arquivo → Salvar Como → Somente Texto (.txt)*
-   → carregue/arraste no painel (filtra pelo assunto). Ou cole um e-mail.
+2. **E-mails de crescimento** — carregue/arraste vários **.eml** de uma vez (data e assunto lidos do cabeçalho;
+   aceita corpo em texto, HTML com tabela, quoted-printable/base64 e anexos .txt), ou um **.txt** do Outlook
+   clássico (*Arquivo → Salvar Como → Somente Texto*), ou cole um e-mail. O filtro "Assunto contém" vale para todos.
 
 Repita a coleta de tempos em tempos (ex.: semanal): com 2+ coletas em dias diferentes o painel passa a usar o
 **crescimento real** do banco em vez do valor mínimo vindo do e-mail.

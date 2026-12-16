@@ -130,9 +130,9 @@ textarea { width: 100%; height: 130px; border: 1px solid var(--border); border-r
       </div>
       <div>
         <h3>2. E-mails de crescimento</h3>
-        <p><b>Vários:</b> no Outlook selecione os e-mails → <i>Arquivo → Salvar Como → Somente Texto (*.txt)</i> → carregue ou arraste o arquivo. <b>Um só:</b> Ctrl+A no e-mail, copie e cole abaixo.</p>
+        <p><b>Arquivos:</b> selecione ou arraste vários <b>.eml</b> de uma vez (cada um é um dia), ou um <b>.txt</b> do Outlook clássico (<i>Arquivo → Salvar Como → Somente Texto</i>). <b>Um só:</b> Ctrl+A no e-mail, copie e cole abaixo.</p>
         <div class="linha" style="margin:0 0 6px">Assunto contém <input type="text" id="fAssunto" placeholder="(opcional)" style="width:170px">
-          <label class="btn">Carregar .txt do Outlook<input type="file" id="fileTxt" accept=".txt" multiple hidden></label></div>
+          <label class="btn">Carregar .eml / .txt<input type="file" id="fileTxt" accept=".eml,.txt" multiple hidden></label></div>
         <div class="msg" id="msgArq"></div>
         <textarea id="txtEmail" style="height:90px" placeholder="dw.prd.sql.hdi.br  PortalWeb  dbo  DbFrequenciaDiaSin4  7906458  1287"></textarea>
         <div class="linha">Data <input type="date" id="dtEmail"> <button class="btn pri" id="btnEmail">Importar e-mail</button> <span class="msg" id="msgEmail"></span></div>
@@ -308,24 +308,78 @@ textarea { width: 100%; height: 130px; border: 1px solid var(--border); border-r
     return blocos.map(b => ({ data: lerDataCabecalho(campo(b, RE_ENVIO)), assunto: campo(b, RE_ASSUNTO), corpo: b.corpo.join('\n') }));
   }
   function sairDoExemplo() { if (S.exemplo) { const a = $('fAssunto').value; S = novo(); S.cfg.assunto = a; } }
-  function importarTexto(txt, dataPadrao) {
+  // texto colado ou .txt do Outlook → lista de e-mails (com cabeçalho quando houver)
+  function blocosDeTexto(txt) {
+    const blocos = separarEmails(txt);
+    return blocos.length ? blocos.map(b => Object.assign(b, { temCab: true })) : [{ data: null, assunto: '', corpo: txt, temCab: false }];
+  }
+  function importarTexto(txt, dataPadrao) { return importarBlocos(blocosDeTexto(txt), dataPadrao); }
+  function importarBlocos(lista, dataPadrao) {
     const filtro = $('fAssunto').value.trim().toLowerCase();
-    const blocos = separarEmails(txt), comCab = blocos.length > 0;
-    const lista = comCab ? blocos : [{ data: null, assunto: '', corpo: txt }];
-    const r = { dias: new Set(), fora: 0, semTab: 0, semData: 0 };
+    const r = { dias: new Set(), fora: 0, semTab: 0, semData: 0 }, comCab = lista.filter(b => b.temCab).length;
     lista.forEach(b => {
-      if (filtro && comCab && !b.assunto.toLowerCase().includes(filtro)) { r.fora++; return; }
+      if (filtro && b.temCab && !b.assunto.toLowerCase().includes(filtro)) { r.fora++; return; }
       const linhas = lerEmail(b.corpo);
       if (!linhas.length) { r.semTab++; return; }
       sairDoExemplo();
-      const d = b.data || dataPadrao; if (!b.data && comCab) r.semData++;
+      const d = b.data || dataPadrao; if (!b.data && b.temCab) r.semData++;
       S.emails[d] = linhas; r.dias.add(d);
     });
     if (r.dias.size) { salvar(); render(); }
     const ds = [...r.dias].sort();
     return (ds.length ? `${ds.length} dia(s) importado(s) (${dataBR(ds[0])} a ${dataBR(ds[ds.length - 1])}).` : 'Nenhum e-mail com tabela reconhecida.') +
-      (comCab ? ` ${lista.length} e-mail(s) no arquivo` : '') + (r.fora ? ` · ${r.fora} fora do filtro de assunto` : '') +
+      (comCab ? ` ${comCab} e-mail(s) lido(s)` : '') + (r.fora ? ` · ${r.fora} fora do filtro de assunto` : '') +
       (r.semTab ? ` · ${r.semTab} sem tabela` : '') + (r.semData ? ` · ${r.semData} sem data (usada a data escolhida)` : '');
+  }
+
+  // ------------------------------------------------------------------ leitura de .eml (MIME)
+  const binStr = u8 => { let s = ''; for (let i = 0; i < u8.length; i += 8192) s += String.fromCharCode.apply(null, u8.subarray(i, i + 8192)); return s; };
+  const paraBytes = s => { const u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i) & 255; return u; };
+  const decodCharset = (bin, cs) => { try { return new TextDecoder((cs || 'utf-8').trim()).decode(paraBytes(bin)); } catch (e) { return new TextDecoder('utf-8').decode(paraBytes(bin)); } };
+  const qp = s => s.replace(/=\r?\n/g, '').replace(/=([0-9A-F]{2})/gi, (m, h) => String.fromCharCode(parseInt(h, 16)));
+  const b64 = s => { try { return atob(s.replace(/[^A-Za-z0-9+/=]/g, '')); } catch (e) { return ''; } };
+  const parametro = (v, n) => { const m = (v || '').match(new RegExp(';\\s*' + n + '\\s*=\\s*"?([^";\\r\\n]+)"?', 'i')); return m ? m[1].trim() : null; };
+  // "=?utf-8?Q?Crescimento_de_tabelas?=" → "Crescimento de tabelas"
+  const palavrasMime = s => (s || '').replace(/\?=\s+=\?/g, '?==?')
+    .replace(/=\?([^?]+)\?([bq])\?([^?]*)\?=/gi, (m, cs, e, t) => decodCharset(e.toLowerCase() === 'b' ? b64(t) : qp(t.replace(/_/g, ' ')), cs));
+  function cabecalhoMime(raw) {
+    const m = raw.match(/\r?\n\r?\n/), i = m ? m.index : raw.length;
+    const h = {};
+    raw.slice(0, i).replace(/\r?\n[ \t]+/g, ' ').split(/\r?\n/).forEach(l => {
+      const p = l.indexOf(':'); if (p <= 0) return;
+      const k = l.slice(0, p).trim().toLowerCase(); if (!(k in h)) h[k] = l.slice(p + 1).trim();
+    });
+    return { h, corpo: m ? raw.slice(i + m[0].length) : '' };
+  }
+  function partesMime(raw, saida) {
+    const { h, corpo } = cabecalhoMime(raw), ct = (h['content-type'] || 'text/plain').toLowerCase();
+    if (ct.startsWith('multipart/')) {
+      const fr = parametro(h['content-type'], 'boundary'); if (!fr) return;
+      corpo.split('--' + fr).slice(1).forEach(p => { if (!p.startsWith('--')) partesMime(p.replace(/^\r?\n/, ''), saida); });
+      return;
+    }
+    if (ct.startsWith('message/rfc822')) { partesMime(corpo, saida); return; }   // e-mail encaminhado como anexo
+    if (!ct.startsWith('text/')) return;
+    const cte = (h['content-transfer-encoding'] || '').toLowerCase();
+    const bin = cte === 'base64' ? b64(corpo) : cte === 'quoted-printable' ? qp(corpo) : corpo;
+    saida.push({ html: ct.startsWith('text/html'), txt: decodCharset(bin, parametro(h['content-type'], 'charset')) });
+  }
+  function htmlParaTexto(html) {   // tabelas HTML viram linhas com colunas separadas por TAB
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    doc.querySelectorAll('style,script,head').forEach(e => e.remove());
+    doc.querySelectorAll('br').forEach(e => e.replaceWith('\n'));
+    doc.querySelectorAll('td,th').forEach(e => e.append('\t'));
+    doc.querySelectorAll('tr,p,div,li,pre,h1,h2,h3,h4,table').forEach(e => e.append('\n'));
+    return doc.body ? doc.body.textContent : '';
+  }
+  function lerEml(u8) {
+    const raw = binStr(u8), { h } = cabecalhoMime(raw), partes = [];
+    partesMime(raw, partes);
+    const textos = partes.filter(p => !p.html);
+    // usa as partes texto; se só houver HTML, converte. (anexos .txt/.csv também são lidos)
+    const corpo = (textos.length ? textos.map(p => p.txt) : partes.map(p => htmlParaTexto(p.txt))).join('\n');
+    const dt = h.date ? new Date(h.date.replace(/\s*\([^)]*\)\s*$/, '')) : null;
+    return { data: dt && !isNaN(dt) ? fmtData(dt) : null, assunto: palavrasMime(h.subject), corpo, temCab: true };
   }
   async function lerArquivo(f) {
     const b = new Uint8Array(await f.arrayBuffer());
@@ -563,12 +617,15 @@ textarea { width: 100%; height: 130px; border: 1px solid var(--border); border-r
     $('txtEmail').value = '';
   };
   async function importarArquivos(files) {
-    const txts = [...files].filter(f => /\.txt$/i.test(f.name));
+    const validos = [...files].filter(f => /\.(txt|eml)$/i.test(f.name));
     $('painelDados').open = true;
-    if (!txts.length) { $('msgArq').textContent = 'Use .txt (Outlook: Arquivo → Salvar Como → Somente Texto). Arquivos .msg não são lidos.'; return; }
-    let conteudo = '';
-    for (const f of txts) conteudo += (await lerArquivo(f)) + '\n';
-    $('msgArq').textContent = importarTexto(conteudo, $('dtEmail').value || hoje());
+    if (!validos.length) { $('msgArq').textContent = 'Use arquivos .eml ou .txt. Arquivos .msg (Outlook clássico) não são lidos: salve como .txt.'; return; }
+    const blocos = [];
+    for (const f of validos) {
+      if (/\.eml$/i.test(f.name)) blocos.push(lerEml(new Uint8Array(await f.arrayBuffer())));
+      else blocos.push(...blocosDeTexto(await lerArquivo(f)));
+    }
+    $('msgArq').textContent = importarBlocos(blocos, $('dtEmail').value || hoje());
   }
   $('fileTxt').onchange = e => { importarArquivos(e.target.files); e.target.value = ''; };
   addEventListener('dragover', e => e.preventDefault());
