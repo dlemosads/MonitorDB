@@ -1,0 +1,56 @@
+[hdi]-[sql]-[psh]-[p]-[space.tb]-[ocup]-[all]
+sqlserver@hdi.com.br
+
+SQL Server
+
+ORDER BY: RESERVED(MB) > 512000
+ 
+SERVER.NAME                    DATABASE.NAME                  SCHEMA.NAME TABLE.NAME                     ROWS          RESERVED(MB)   
+------------------------------ ------------------------------ ----------- ------------------------------ ------------- ----------------
+hdiwsql19paf                   DbBasesMercado_Silver          dbo         fato_calculos_silver              2362938938         10689715
+rosie02.prd.sql.hdi.br         Rosie                          dbo         DbExpVarAdcCota                  68315969833          5672721
+rosie01.prd.sql.hdi.br         Rosie                          dbo         DbExpVarAdcCota                  56302033954          4631899
+hdiwsql19pq01                  SPD_SANTANDER_VC_HDI           dbo         cotacao                             52836051          3214091
+hdiwsql19pq01                  SPD_SANTANDER_VC_HDI           dbo         cotacao_transacao                  131048706          2065363
+dw.prd.sql.hdi.br              PortalWeb                      dbo         DbSubscricaoSantanderAuto           61025089          2013296
+hdiwsql19pq01                  SPD_SANTANDER_VC_HDI_HIST      dbo         cotacao                             13150886          1843801
+hdiwsql19pag                   SUNDB_ATIVAS1                  dbo         H18_A_SALFLDG                      743514139          1796197
+dw.prd.sql.hdi.br              PortalWeb                      dbo         DbCotacaoSantanderAuto             165018780          1778333
+hdiwsql19pag                   SUNDB_ATIVAS2                  dbo         H22_A_SALFLDG                      590504702          1761603
+resseguro.prd.sql.hdi.br       DBCIRMAHDI                     dbo         PARCELA_RESSEGURO_HIST_MA         2837528012          1737371
+dw.prd.sql.hdi.br              PortalWebHist                  dbo         DbCotacaoSantanderAutoHist         183674193          1662953
+bi.prd.sql.hdi.br              HDI_DW                         dma         CotacaoSantanderAutoHist           183674193          1650858
+rosie02.prd.sql.hdi.br         Rosie                          dbo         DbExpCotacao                       601382892          1612608
+hdiwsql19pas                   hdiDBP                         dbo         EmissaoDigital_CriaProcessoPro      22520992          1590055
+rosie01.prd.sql.hdi.br         Rosie                          dbo         DbExpCotacao                       515273860          1349712
+resseguro.prd.sql.hdi.br       DBCIRMAHDI                     dbo         ITEM_RESSEGURO_DSTR_MA            2861286242          1201914
+bi.prd.sql.hdi.br              HDI_DW                         dma         CotacaoSantanderAuto               290555540          1175350
+hdiwsql08pd02                  SUNDB6                         dbo         H12_A_SALFLDG                      834521065          1092644
+hdicentraldb                   segfm                          dbo         ftm_rodircred                     2967516234          1039617
+hdiwsql08pd02                  SUNDB6                         dbo         H18_A_SALFLDG                      961389700           965713
+rosie.sta.prd.sql.hdi.br       Rosie                          dbo         DbExpVarAdcCota                   9087968809           945838
+dw.prd.sql.hdi.br              PortalWeb                      dbo         DbCotacaoHist                      253926667           931990
+hdiwsql19pu01                  SPEEDY_SANTANDER_AC_SA         dbo         cotacao_transacao                   66416714           905164
+neurotech.prd.sql.hdi.br       NeuroD                         dbo         log_workflow                        27960417           874779
+bi.prd.sql.hdi.br              HDI_DW                         fat         TransmissaoEmissao                2270503357           846643
+atuarial.prd.sql.hdi.br        PortalWeb                      dbo         TMPAVAT_IFRS17_BECFv2              659061622           822363
+resseguro.prd.sql.hdi.br       DBCIRMAHDI                     dbo         PARCELA_RESSEGURO_MA              1984503198           808401
+hdiwsql19paa                   sagDBP                         dbo         T_TASK                              48939369           792917
+hdiwsqlibmp01                  bpmprocess_p_hist              ibmbpm      LSW_TASK_EXECUTION_CONTEXT         134081348           774719
+bi.prd.sql.hdi.br              HDI_DW                         fat         DadosGeraisEIS                     961214137           720066
+neurotech.prd.sql.hdi.br       NeuroD                         dbo         log_data                           841076166           718087
+hdicentraldb                   segcen                         dbo         rodetdoc                           421832731           656269
+dw.prd.sql.hdi.br              PortalWeb                      dbo         DbRiscoSinistroHistorico           386416649           640460
+hdiwsql19paf                   DbBasesMercado_Gold            dbo         prepared_amplo                     392799671           634694
+hdiwsql19paf                   DbBasesMercado_Gold            dbo         prepared_dash                      374193874           616966
+bi.prd.sql.hdi.br              HDI_DW                         fat         CotacaoItem                        456971301           600591
+dw.prd.sql.hdi.br              GestaoSeg                      dbo         GestaoSeguros                      230085908           597821
+hdicentraldb                   segcontabil                    dbo         rodetdoc                           475299906           584436
+neurotech.prd.sql.hdi.br       NeuroD                         dbo         log_gateway_submit                 159491682           581757
+resseguro.prd.sql.hdi.br       DBCIRMAHDI                     dbo         CONTABILIDADE_PREMIO_HIST          533467260           580085
+rosie02.prd.sql.hdi.br         Rosie                          dbo         DbExpPfMot                        1930421476           578967
+hdiwgcpsqlp01                  AffinityDB                     dbo         AFF_POLICYCERTIFICADO               42835034           551094
+hdiwsql19par                   HDIChamadaCalculo              dbo         RastreabilidadePayload              17999949           536558
+resseguro.prd.sql.hdi.br       DBCIRMAHDI                     dbo         EMISSAO_COBERTURA                  546100288           526637
+dw.prd.sql.hdi.br              BI_HDI_ESTATISTICA             dma         DbCotacaoHist                      952303468           523880
+dw.prd.sql.hdi.br              BI_HDI_ESTATISTICA             fat         FactItem                           481968836           514923

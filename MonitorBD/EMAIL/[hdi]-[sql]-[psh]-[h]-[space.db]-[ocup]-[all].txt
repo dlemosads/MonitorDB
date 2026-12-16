@@ -1,0 +1,32 @@
+[hdi]-[sql]-[psh]-[h]-[space.db]-[ocup]-[all]
+sqlserver@hdi.com.br
+
+SQL Server
+SERVERNAME                     DATABASE.NAME                  TOTAL(MB)   USED(MB)    FREE(MB)    USED(%)
+------------------------------ ------------------------------ ----------- ----------- ----------- -------
+hdiwsql19hc01\santander        hdimonitor                     1792.00     1791.44     0.56          99.97
+hdiwsql19hc01\santander        RosieHist                      29788.50    29773.44    15.06         99.95
+hdicentraldbh                  hdimonitor                     2512.00     2510.81     1.19          99.95
+hdiwsql19hu01                  SPEEDY_SANTANDER_AC_SA         12288.00    12274.75    13.25         99.89
+hdicentraldbh                  db-conciliacontabil            12288.00    12084.75    203.25        98.35
+hdiwsql19hf01\homolog          SinValida                      327680.00   320147.32   7532.68       97.70
+hdiwsql19hu01                  SPDSA_APL                      250.00      243.75      6.25          97.50
+hdiwsql19had                   itg_modulos_lib                1536.00     1464.88     71.12         95.37
+hdiwsql19ha01                  hdimonitor                     768.00      726.13      41.87         94.55
+hdiwsql19he01                  BI_HDI_CENTRAL                 2000.00     1890.25     109.75        94.51
+hdiwsql19hf01\homolog          Mediador                       352496.00   329080.57   23415.43      93.36
+hdiwsql19ha01                  GestaoSeg                      800000.00   739594.76   60405.24      92.45
+hdiwsql19hd01\homolog02        Rosie                          1700000.00  1550497.99  149502.01     91.21
+hdiwsql19ht01                  bpmprocess_h_hist              25000.00    22565.38    2434.62       90.26
+hdiwsql19hu01                  SPD_SANTANDER_VC               18432.00    16524.63    1907.37       89.65
+hdiwsql19hc01                  Rosie                          1515099.94  1355224.91  159875.03     89.45
+hdiwsql19ht01                  bpmprocessengine_h             200.00      178.69      21.31         89.35
+hdiwsql19ht01                  bpmprocess_p_hist              170000.00   151819.44   18180.56      89.31
+hdiwsql19hb01                  romf                           1761280.00  1563716.08  197563.92     88.78
+hdiwsql08pd02\homolog          dbamonitor                     100.00      87.50       12.50         87.50
+hdiwsql19hf01\homolog          CITGerlingNew                  504800.00   441531.44   63268.56      87.47
+hdiwsql19hf01\homolog          CITGerling                     504800.00   440916.87   63883.13      87.34
+hdiwsql19had                   hdimonitor                     768.00      663.06      104.94        86.34
+hdiwsql19hy01                  dbamonitor                     150.00      129.06      20.94         86.04
+hdiwsql19hz01                  dbamonitor                     150.00      129.06      20.94         86.04
+hdiwsql19ht01                  bpmprocess_h                   600000.00   511009.37   88990.63      85.17

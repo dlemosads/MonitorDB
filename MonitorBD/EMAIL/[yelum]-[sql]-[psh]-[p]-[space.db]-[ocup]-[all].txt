@@ -1,0 +1,28 @@
+[yelum]-[sql]-[psh]-[p]-[space.db]-[ocup]-[all]
+sqlserver@hdi.com.br
+
+SQL Server
+SERVERNAME                     DATABASE.NAME                  TOTAL(MB)   USED(MB)    FREE(MB)    USED(%)
+------------------------------ ------------------------------ ----------- ----------- ----------- -------
+vwhipbr-sqldb09\fo             master                         170.94      167.56      3.38          98.02
+vwhipbr-sqldb07\ccm            hdimonitor                     2048.00     1991.19     56.81         97.23
+vwhipbr-sqldb09\fo             hdimonitor                     2048.00     1972.13     75.87         96.30
+vwhipbr-sqldb13\jrd            master                         256.00      245.63      10.37         95.95
+vwhipbr-sqldb11\sun            SUNDB_ATIVAS                   3112960.00  2979590.70  133369.30     95.72
+vwhipbr-sqldb04\crivo          crivo_report                   81920.00    74640.38    7279.62       91.11
+vwhipbr-sqldb04\sp             WSS_Content_Intranet           15360.00    13933.31    1426.69       90.71
+br-lihi-sql02\wfm              Customer2                      27528.00    24926.44    2601.56       90.55
+br-lihi-sql01\ctx              WEM                            768.00      695.25      72.75         90.53
+vwhipbr-sqldb13\dbm            DB_DBM                         665600.00   602576.81   63023.19      90.53
+vwhipbr-sqldb13\qlt            master                         64.00       57.88       6.12          90.44
+vwhipbr-sqldb09\bo             master                         64.00       57.50       6.50          89.84
+br-lihi-sql01\vdi              hdimonitor                     3072.00     2753.38     318.62        89.63
+vwhipbr-sqldb09\fo             PenhorRural                    27136.00    24132.56    3003.44       88.93
+vwhipbr-sqldb11\sun            itg_modulos                    128000.00   113653.00   14347.00      88.79
+vwhipbr-sqldb13\ctx            CitrixXenAppAWSMonitoring      5632.00     4950.56     681.44        87.90
+vwhipbr-sqldb09\fo             CalcRE                         133120.00   116580.69   16539.31      87.58
+vwhipbr-sqldb04\crivo          Crivo01                        148480.00   129982.81   18497.19      87.54
+vwhipbr-sqldb09\fo             CLR                            16.00       13.88       2.12          86.75
+vwhipbr-sqldb11\sun            hdimonitor                     3072.00     2659.31     412.69        86.57
+vwhipbr-sqldb09\im             Imagens_Old                    430720.00   371030.87   59689.13      86.14
+vwhipbr-sqldb09\bo             hdimonitor                     2048.00     1744.38     303.62        85.17

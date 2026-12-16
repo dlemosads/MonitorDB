@@ -1,0 +1,76 @@
+[hdi]-[sql]-[psh]-[p]-[space.tb]-[growth]-[all]
+sqlserver@hdi.com.br
+
+SQL Server
+ORDER BY: ROWS(GROWTH) > 500000
+ 
+SERVERNAME                     DATABASE.NAME                  SCHEMA.NAME      TABLE.NAME                                    ROWS(GROWTH)         RESERVED(GROWTH.MB)
+------------------------------ ------------------------------ ---------------- --------------------------------------------- -------------------- --------------------
+resseguro.prd.sql.hdi.br       DBCIRMAHDI                     dbo              CONTABILIDADE_PREMIO                                      29877495                23747
+rosie02.prd.sql.hdi.br         Rosie                          dbo              DbExpVarAdcCota                                           10752369                  958
+infra.prd.sql.hdi.br           SolarWindsFlowStorage          dbo              NetFlowFlows                                               9166345                  118
+rosie01.prd.sql.hdi.br         Rosie                          dbo              DbExpVarAdcCota                                            8929846                  779
+rosie.sta.prd.sql.hdi.br       Rosie                          dbo              DbExpVarAdcCota                                            6419266                  723
+resseguro.prd.sql.hdi.br       DBCIRMAHDI                     dbo              CIR_SEGURADO                                               5217714                  874
+bi.prd.sql.hdi.br              HDI_DW                         fat              CotacaoItemCobAdi                                          5216069                  423
+rosie02.prd.sql.hdi.br         Rosie                          dbo              DbExpScoreCota                                             4864615                  355
+rosie01.prd.sql.hdi.br         Rosie                          dbo              DbExpScoreCota                                             4008387                  291
+atuarial.prd.sql.hdi.br        PortalWeb                      dbo              TblDadosDCD_HDI2                                           3138686                  341
+hdiwsql19pas                   hdiDBP                         dbo              FilaJMS_Controle_Historico                                 2629282                 1181
+hdiwsql19pas                   hdiDBP                         dbo              FilaJMS_Controle_Concluido                                 2556976                 2085
+hdiwsql19pas                   hdiDBP                         dbo              FilaJMS_Controle_Payload                                   2556968                 5766
+hdiwsql19par                   HDIChamadaCalculo              dbo              DadosCotacaoRastreabilidade                                2402538                  834
+hdicentraldb                   segcen                         dbo              CTLANCSUM                                                  2203376                 5488
+hdiwsql19paf                   DbBasesMercado_Silver          dbo              fato_calculos_silver                                       1970786                 9386
+resseguro.prd.sql.hdi.br       DBCIRMAHDI                     dbo              CIR_CANCELAMENTO                                           1861939                  554
+hdiwsql19par                   HDIChamadaCalculo              dbo              DadosCotacaoMsgErro                                        1682314                  686
+hdiwsql19pa01                  EGUARDIANHDI                   dbo              TB_OCORRENCIAS_PROCESSADAS                                 1366981                  268
+atuarial.prd.sql.hdi.br        PortalWeb                      dbo              TblDados_RVNEHDI_v1                                        1356997                  125
+hdicentraldb                   Checkout                       dbo              DADOS_NOTIFICACAO                                          1219330                  632
+bissis.prd.sql.hdi.br          SSISDB                         internal         event_message_context                                      1169848                  451
+neurotech.prd.sql.hdi.br       NeuroD                         dbo              LGPD_INDEX                                                 1146610                  438
+hdiwsql19pas                   sagDBP                         dbo              T_TASK_AUDIT                                               1141886                18000
+hdiwsql19pt01                  Mediador                       dbo              rastreioServicosExecutados                                  988296                  507
+hdiwsql19par                   HDIChamadaCalculo              dbo              DadosCotacao                                                975285                  338
+hdiwsql19par                   HDIChamadaCalculo              dbo              RastreabilidadePayload                                      924789                28061
+neurotech.prd.sql.hdi.br       NeuroD                         dbo              log_data                                                    913152                 1053
+resseguro.prd.sql.hdi.br       DBCIRMAHDI                     dbo              CIR_EMISSAO                                                 907941                  502
+ssis.prd.sql.hdi.br            SSISDB                         internal         operation_messages                                          879415                  239
+ssis.prd.sql.hdi.br            SSISDB                         internal         event_messages                                              879406                  874
+sas.prd.sql.hdi.br             HPDB                           dbo              TbAuto                                                      777558                   82
+infra.prd.sql.hdi.br           SolarWindsOrionLog             dbo              OrionLog_LogEntryMessage_214302722                          768719                  577
+hdiwsql19pag                   SUNDB_ATIVAS2                  dbo              H22_A_SALFLDG                                               768320                 2815
+bi.prd.sql.hdi.br              HDI_DW                         fat              CorretorMetaComissaoEspecial                                765159                  168
+hdicentraldb                   segcontabil                    dbo              rodetdoc                                                    711592                 1203
+hdicentraldb                   segcen                         dbo              rodetdoc                                                    710037                 1739
+dw.prd.sql.hdi.br              DWETL                          stg              XmlDbCotacao                                                685049                11357
+hdiwsql19pt01                  Mediador                       dbo              LogDetTabelas                                               668857                  125
+bi.prd.sql.hdi.br              HDI_DW                         fat              CotacaoItemDetalhe                                          648101                  539
+bi.prd.sql.hdi.br              HDI_DW                         fat              SubscricaoCoberturaProperty                                 614124                  120
+bi.prd.sql.hdi.br              HDI_DW                         fat              SubscricaoRegras                                            613142                  234
+rosie02.prd.sql.hdi.br         Rosie                          dbo              CotXProcSubscricao                                          547687                   34
+bi.prd.sql.hdi.br              HDI_DW                         fat              CotacaoPerfilAutoDetalhe                                    505161                   47
+ 
+ORDER BY: RESERVED(GROWTH.MB) > 1024
+ 
+SERVERNAME                     DATABASE.NAME                  SCHEMA.NAME      TABLE.NAME                                    ROWS(GROWTH)         RESERVED(GROWTH.MB)
+------------------------------ ------------------------------ ---------------- --------------------------------------------- -------------------- --------------------
+hdiwsql19par                   HDIChamadaCalculo              dbo              RastreabilidadePayload                                      924789                28061
+resseguro.prd.sql.hdi.br       DBCIRMAHDI                     dbo              CONTABILIDADE_PREMIO                                      29877495                23747
+hdiwsql19pas                   sagDBP                         dbo              T_TASK_AUDIT                                               1141886                18000
+dw.prd.sql.hdi.br              DWETL                          stg              XmlDbCotacao                                                685049                11357
+hdiwsql19paf                   DbBasesMercado_Silver          dbo              fato_calculos_silver                                       1970786                 9386
+hdiwsql19pas                   hdiDBP                         dbo              FilaJMS_Controle_Payload                                   2556968                 5766
+hdicentraldb                   segcen                         dbo              CTLANCSUM                                                  2203376                 5488
+hdiwsql19pas                   hdiDBP                         dbo              EmissaoDigital_RelatorioApoioFilaUnica_XML                    1310                 2948
+hdiwsql19pag                   SUNDB_ATIVAS2                  dbo              H22_A_SALFLDG                                               768320                 2815
+hdiwsql19pas                   hdiDBP                         dbo              FilaJMS_Controle_Concluido                                 2556976                 2085
+hdiwsql19pq01                  SPD_SANTANDER_VC_HDI           dbo              cotacao_transacao                                           105958                 1843
+hdicentraldb                   segcen                         dbo              rodetdoc                                                    710037                 1739
+hdiwsql19pas                   sagDBP                         dbo              T_TASK_DATA                                                  84914                 1721
+neurotech.prd.sql.hdi.br       NeuroD                         dbo              log_workflow                                                 21173                 1677
+hdiwsql19pu01                  SPEEDY_SANTANDER_AC_SA         dbo              cotacao_transacao                                           103725                 1404
+hdicentraldb                   segcontabil                    dbo              rodetdoc                                                    711592                 1203
+hdiwsql19pas                   hdiDBP                         dbo              FilaJMS_Controle_Historico                                 2629282                 1181
+hdiwsql19pas                   hdiDBP                         dbo              EmissaoDigital_CriaProcessoPropostaHDIJMS                    41587                 1097
+neurotech.prd.sql.hdi.br       NeuroD                         dbo              log_data                                                    913152                 1053

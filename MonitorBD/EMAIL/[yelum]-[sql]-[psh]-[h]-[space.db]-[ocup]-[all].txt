@@ -1,0 +1,20 @@
+[hdi]-[sql]-[psh]-[d]-[space.db]-[ocup]-[all]
+sqlserver@hdi.com.br
+
+SQL Server
+SERVERNAME                     DATABASE.NAME                  TOTAL(MB)   USED(MB)    FREE(MB)    USED(%)
+------------------------------ ------------------------------ ----------- ----------- ----------- -------
+hdicentraldbh\desenvhdi        hdimonitor                     2256.00     2246.44     9.56          99.58
+hdiwsql19dq01                  BUREAU_HDI                     168695.25   166013.19   2682.06       98.41
+hdiwsql19dm01                  SSISDB                         56080.00    54859.63    1220.37       97.82
+hdibwsqlibmd01                 bpmprocess_h                   819200.00   785060.63   34139.37      95.83
+hdibwsqlibmd01                 bpmprocess                     40120.00    38229.25    1890.75       95.29
+hdiwsql19hd01\desenv02         hdimonitor                     3048.00     2900.19     147.81        95.15
+hdiwsql19dm01                  dbamonitor                     384.00      353.88      30.12         92.16
+hdiwsql19dc01                  dbamonitor                     150.00      138.06      11.94         92.04
+hdiwsql19dw01                  sagBPMH                        158583.88   141149.38   17434.50      89.01
+hdiwsql19dn01                  dbamonitor                     150.00      129.13      20.87         86.09
+hdiwsql19do01                  dbamonitor                     150.00      129.06      20.94         86.04
+hdiwsql19dr01                  dbamonitor                     150.00      129.06      20.94         86.04
+hdiwsql19dc01                  PortalWeb                      750000.00   638826.93   111173.07     85.18
+hdiwsql19db01                  HDI_DW_ODS                     599040.00   509483.07   89556.93      85.05
