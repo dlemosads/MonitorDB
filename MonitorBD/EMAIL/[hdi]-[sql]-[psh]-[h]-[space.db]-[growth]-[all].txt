@@ -1,7 +1,0 @@
-[hdi]-[sql]-[psh]-[h]-[space.db]-[growth]-[all]
-sqlserver@hdi.com.br
-
-SQL Server
-SERVERNAME                     DATABASE.NAME                  TOTAL(MB)   GROWTH(MB)  GROWTH(%)
------------------------------- ------------------------------ ----------- ----------- ---------
-hdiwsql19he01                  HDI_DW_ODS                     1850000.00  4834.19           .26

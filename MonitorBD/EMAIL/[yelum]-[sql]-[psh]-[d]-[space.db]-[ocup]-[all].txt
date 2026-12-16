@@ -1,7 +1,0 @@
-[yelum]-[sql]-[psh]-[d]-[space.db]-[ocup]-[all]
-sqlserver@hdi.com.br
-
-SQL Server
-SERVERNAME                     DATABASE.NAME                  TOTAL(MB)   USED(MB)    FREE(MB)    USED(%)
------------------------------- ------------------------------ ----------- ----------- ----------- -------
-vwhidbr-inddb01\fo             DadosDA                        4096.00     3637.63     458.37        88.81
