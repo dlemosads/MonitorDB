@@ -27,15 +27,16 @@ Também dá para arrastar arquivos ou pastas (**.msg**, **.eml** ou **.txt**) na
 Outros formatos ficam guardados em "Formatos ainda sem regra".
 
 ## Abas e dias
-A tela é dividida em abas: **Resumo** (o que precisa de ação), **Evolução** (gráficos), **Discos e bancos**, **Crescimento**,
-**Log, autogrowth e backup** e **Importar**.
+A tela é dividida em abas: **Resumo** (o que precisa de ação), **Discos e bancos** (com "O que mais mudou" entre os dias),
+**Crescimento**, **Log, autogrowth e backup** e **Importar**.
+Ao clicar num servidor, aparecem os **gráficos de evolução** dele (bancos e discos) logo abaixo da barra do servidor.
+Se o dia anterior tiver menos e-mails importados, a comparação é parcial: só é marcado NOVO o que veio de um relatório que existia nos dois dias.
 
 Importe os e-mails de vários dias: cada dia fica guardado (15 dias para a tela, 90 dias para os gráficos).
 - O seletor **Dia** mostra o painel como estava naquele dia e compara com o dia anterior que tem dados.
 - No Resumo: **NOVO** e **PIOROU** marcam o que mudou; "resolvidos" lista o que saiu da lista de ação.
 - As listas de discos e bancos mostram a variação em pontos percentuais (▲ +4,9 pp desde 16/12).
-- **Evolução**: um gráfico de linhas para bancos e outro para discos (os 5 que mais subiram ou os 5 mais cheios),
-  e as tabelas "O que mais mudou" entre os dois dias.
+- **Gráficos** (ao clicar num servidor): um para bancos e outro para discos, com os 5 que mais subiram ou os 5 mais cheios daquele servidor.
 - Arquivos .msg e .eml trazem a própria data. Para .txt, escolha a data na aba Importar antes de importar.
 
 ## Consultas por servidor (somente SELECT)

@@ -108,7 +108,9 @@ section[data-aba] { display: none; } section[data-aba].on { display: block; }
 .al .onde { word-break: break-all; }
 /* servidor em destaque + clique para filtrar */
 .srv { display: block; font-size: 13px; color: var(--ink-2); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.srv b, .it .nm .srv b { font-size: 14px; font-weight: 700; color: var(--ink); text-transform: uppercase; letter-spacing: .02em; }
+.srv b, .it .nm .srv b { font-size: 14px; font-weight: 700; color: var(--ink); letter-spacing: .01em; }
+.obj { display: block; font-size: 13px; color: var(--ink); margin-top: 1px; word-break: break-all; }
+.it .nm .obj { font-size: 12px; }
 [data-srv] { cursor: pointer; }
 .al[data-srv]:hover, .it[data-srv]:hover, tr[data-srv]:hover td { background: var(--hover); }
 .it[data-srv] { margin: 0 -14px; padding-left: 14px; padding-right: 14px; }
@@ -191,10 +193,17 @@ textarea { width: 100%; height: 120px; border: 1px solid var(--border); border-r
   <div class="dias" id="fDia"></div>
 
   <div id="barraSrv"></div>
+  <!-- gráficos de evolução: aparecem quando um servidor é selecionado (clique em qualquer item) -->
+  <div id="evoSrv" style="display:none">
+    <div class="dias" id="evoModo"></div>
+    <div class="dois">
+      <div><h2>Ocupação dos bancos <small>% do espaço alocado em uso, por dia</small></h2><div id="gBancos"></div></div>
+      <div><h2>Ocupação dos discos <small>% do volume em uso, por dia</small></h2><div id="gDiscos"></div></div>
+    </div>
+  </div>
 
   <nav class="abas" id="abas">
     <button data-aba="resumo">Resumo</button>
-    <button data-aba="evolucao">Evolução</button>
     <button data-aba="espaco">Discos e bancos</button>
     <button data-aba="cresc">Crescimento</button>
     <button data-aba="saude">Log, autogrowth e backup</button>
@@ -208,17 +217,9 @@ textarea { width: 100%; height: 120px; border: 1px solid var(--border); border-r
     <div id="resolvidos"></div>
   </section>
 
-  <section data-aba="evolucao">
-    <div class="dias" id="evoModo"></div>
-    <div class="dois">
-      <div><h2>Ocupação dos bancos <small>% do espaço alocado em uso</small></h2><div id="gBancos"></div></div>
-      <div><h2>Ocupação dos discos <small>% do volume em uso</small></h2><div id="gDiscos"></div></div>
-    </div>
+  <section data-aba="espaco">
     <h2>O que mais mudou <small id="subMudou"></small></h2>
     <div class="dois"><div id="mDiscos"></div><div id="mBancos"></div></div>
-  </section>
-
-  <section data-aba="espaco">
     <div class="dois">
       <div><h2>Discos mais cheios <small>[space]-[volume]</small></h2><div id="lDiscos"></div></div>
       <div><h2>Bancos mais cheios <small>[space.db]-[ocup] · previsão quando há crescimento</small></h2><div id="lBancos"></div></div>
@@ -819,7 +820,7 @@ textarea { width: 100%; height: 120px; border: 1px solid var(--border); border-r
     return [...s].sort();
   }
   // nome do servidor: 1ª parte em destaque (BI.prd.sql.hdi.br)
-  const srvHtml = s => { s = String(s || ''); const i = s.indexOf('.'); return `<span class="srv" title="Clique para ver só este servidor"><b>${esc(i < 0 ? s : s.slice(0, i))}</b>${esc(i < 0 ? '' : s.slice(i))}</span>`; };
+  const srvHtml = s => `<span class="srv" title="Clique para ver só este servidor"><b>${esc(s)}</b></span>`;
   const attrSrv = s => ` data-srv="${esc(s)}"`;
   const PEQUENO = 1024;   // banco com menos de 1 GB alocado: 100% ocupado é normal, o autogrowth resolve
 
@@ -1047,7 +1048,9 @@ ORDER BY d.name;
   function gerarAlertas() {
     // cada alerta tem a chave do objeto (banco ou disco): no fim, tudo do mesmo objeto vira UMA linha
     const A = [], add = (sev, amb, srv, obj, oque, det, acao, ordem, k) =>
-      A.push({ sev, amb, srv, obj, oque, det, acao, ordem: ordem == null ? 999 : ordem, k: k || 'db|' + chave(srv, obj) });
+      A.push({ sev, amb, srv, obj, oque, det, acao, ordem: ordem == null ? 999 : ordem, k: k || 'db|' + chave(srv, obj), fonte });
+    // fonte: de qual relatório veio o alerta (para só comparar dias quando o mesmo relatório existia nos dois)
+    let fonte = 'volume';
     const T = taxas(), volMax = {};
 
     fotos('volume').forEach(v => {
@@ -1058,6 +1061,7 @@ ORDER BY d.name;
           'Liberar espaço, expandir o volume ou mover arquivos.', 100 - v.pct, chaveVol(v.srv, v.vol));
     });
 
+    fonte = 'dbOcup';
     fotos('dbOcup').forEach(r => {
       let sev = r.pct >= 98 ? 'crit' : r.pct >= 95 ? 'warn' : null;
       const t = T[chave(r.srv, r.db)], dias = t && t.v > 0 && r.free != null ? r.free / t.v : null;
@@ -1077,6 +1081,7 @@ ORDER BY d.name;
     });
 
     [...fotos('logSpace'), ...fotos('logThreshold').map(r => ({ ...r, threshold: true }))].forEach(r => {
+      fonte = r.threshold ? 'logThreshold' : 'logSpace';
       const sev = r.pct >= 90 ? 'crit' : r.pct >= 70 || r.threshold ? 'warn' : null;
       if (!sev) return;
       add(sev, r.amb, r.srv, r.db, `Log ${pctTxt(r.pct)} usado`, `usado ${gb(r.used)} de ${gb(r.total)}`,
@@ -1084,6 +1089,7 @@ ORDER BY d.name;
     });
 
     // crescimento de bancos: ≥ 5% num dia, ou ≥ 3x a média dos dias anteriores
+    fonte = 'dbGrowth';
     Object.values(S.cresc).filter(g => g.tipo === 'dbGrowth' && passa(g)).forEach(g => {
       const ds = Object.keys(g.dias).filter(d => d <= diaVista).sort(), ult = ds[ds.length - 1], ant = ds.slice(0, -1);
       if (!ult) return;
@@ -1099,6 +1105,7 @@ ORDER BY d.name;
       });
     });
 
+    fonte = 'tbGrowth';
     ultimoDia('tbGrowth').filter(r => r.mb >= 10240).forEach(r =>
       add('warn', r.amb, r.srv, r.db, `Tabela ${r.schema}.${r.tabela} cresceu ${gb(r.mb)} em um dia`, `+${nf.format(r.linhas || 0)} linhas · ${dataBR(r.data)}`,
         'Confirmar se é carga esperada; avaliar expurgo, compressão ou particionamento.', 60));
@@ -1115,6 +1122,7 @@ ORDER BY d.name;
       const x = probAg[k] || (probAg[k] = { r, p, arqs: [] });
       x.arqs.push(p.cod === 'disco' ? `${r.arquivo} (${r.db}, +${gb(r.prox)})` : r.arquivo); if (p.sev === 'crit') x.p = p;
     });
+    fonte = 'coletaAg';
     Object.values(probAg).forEach(({ r, p, arqs }) => {
       if (p.cod === 'pct' && pctPorDb[chave(r.srv, r.db)]) return;   // já veio pelo e-mail
       const lst = `${arqs.slice(0, 4).join(', ')}${arqs.length > 4 ? '…' : ''}`;
@@ -1123,7 +1131,9 @@ ORDER BY d.name;
       else add(p.sev, r.amb, r.srv, r.db, p.titulo, `${arqs.length > 1 ? arqs.length + ' arquivos: ' : 'arquivo '}${lst} · ${p.det}`, p.acao, p.ordem);
     });
     // ---- consulta de backup e estado (por banco)
+    fonte = 'coletaExtra';
     problemasBancos(fotos('coletaExtra')).forEach(({ r, p }) => add(p.sev, r.amb, r.srv, r.db, p.titulo, p.det, p.acao, p.ordem));
+    fonte = 'autogrowthPct';
     Object.values(pctPorDb).forEach(r => add('warn', r.amb, r.srv, r.db, 'Autogrowth em % ativo', `arquivos: ${r.arqs.join(', ')}`, 'Trocar para crescimento fixo em MB.', 90));
 
     const ps = { crit: 0, warn: 1 }, ordena = (a, b) => ps[a.sev] - ps[b.sev] || a.ordem - b.ordem;
@@ -1141,7 +1151,7 @@ ORDER BY d.name;
     if (!itens.length) { el.innerHTML = `<div class="vazio">${vazio}</div>`; return; }
     const vis = verTodos.has(id) ? itens : itens.slice(0, lim);
     el.innerHTML = `<div class="lista">${vis.map(i => `<div class="it"${i.srv ? attrSrv(i.srv) : ''} title="${esc(i.dica || '')}">
-      <div class="nm">${i.sev ? ic(i.sev) : ''}<span><b>${esc(i.titulo)}</b> ${badge(i.amb)}${i.srv ? srvHtml(i.srv) : ''}${i.sub ? `<small>${esc(i.sub)}</small>` : ''}</span></div>
+      <div class="nm">${i.sev ? ic(i.sev) : ''}<span>${i.srv ? srvHtml(i.srv) : ''}<span class="obj">${esc(i.titulo)} ${badge(i.amb)}</span>${i.sub ? `<small>${esc(i.sub)}</small>` : ''}</span></div>
       <div class="br"><div style="width:${(Math.max(0, Math.min(1, i.frac)) * 100).toFixed(1)}%"></div></div>
       <div class="vl">${i.valor}${i.extra ? `<small>${i.extra}</small>` : ''}</div></div>`).join('')}${maisBtn(id, itens.length, lim)}</div>`;
   }
@@ -1158,17 +1168,29 @@ ORDER BY d.name;
   const abertos = new Set();
   function irAba(a) { S.cfg.aba = a; salvar(); mostrarAba(); }
   function mostrarAba() {
-    const a = S.cfg.aba || 'resumo';
+    let a = S.cfg.aba || 'resumo';
+    if (!document.querySelector(`section[data-aba="${a}"]`)) a = S.cfg.aba = 'resumo';
     document.querySelectorAll('#abas button').forEach(b => b.classList.toggle('on', b.dataset.aba === a));
     document.querySelectorAll('section[data-aba]').forEach(s => s.classList.toggle('on', s.dataset.aba === a));
   }
   // compara o dia em exibição com o anterior: NOVO / PIOROU / MELHOROU e a lista de resolvidos
-  function compararAlertas(alertas, alertasAnt) {
+  // quais relatórios (tipo + servidor) existiam até um dia — e quantos assuntos de e-mail
+  function fontesNoDia(dia) {
+    const salvo = diaVista; diaVista = dia;
+    const set = new Set(); let grupos = 0;
+    Object.entries(S.snap).forEach(([k, g]) => { const x = linhasDoDia(k, g); if (x) { grupos++; x.rows.forEach(r => set.add(g.tipo + '|' + curto(r.srv))); } });
+    Object.values(S.cresc).forEach(g => { const d = Object.keys(g.dias).filter(x => x <= dia).sort().pop(); if (d) { grupos++; g.dias[d].forEach(r => set.add(g.tipo + '|' + curto(r.srv))); } });
+    diaVista = salvo;
+    return { set, grupos };
+  }
+  function compararAlertas(alertas, alertasAnt, dispAnt) {
     if (!alertasAnt) return [];
     const ant = new Map(alertasAnt.map(a => [a.k, a]));
     alertas.forEach(a => {
       const p = ant.get(a.k);
-      a.mudou = !p ? 'novo' : p.sev === 'warn' && a.sev === 'crit' ? 'piorou' : p.sev === 'crit' && a.sev === 'warn' ? 'melhorou' : '';
+      // só é "novo" se o mesmo relatório daquele servidor já existia no dia anterior (senão não há como comparar)
+      a.mudou = !p ? (dispAnt.has(a.fonte + '|' + curto(a.srv)) ? 'novo' : '')
+        : p.sev === 'warn' && a.sev === 'crit' ? 'piorou' : p.sev === 'crit' && a.sev === 'warn' ? 'melhorou' : '';
     });
     const atu = new Set(alertas.map(a => a.k));
     return alertasAnt.filter(a => !atu.has(a.k));
@@ -1223,7 +1245,10 @@ ORDER BY d.name;
     if (diaAnt) { diaVista = diaAnt; alertasAnt = gerarAlertas(); volsAnt = fotos('volume'); dbsAnt = fotos('dbOcup'); }
     diaVista = diaAtual;
     const alertas = gerarAlertas(), T = taxas();
-    const resolvidos = compararAlertas(alertas, alertasAnt);
+    const fAnt = diaAnt ? fontesNoDia(diaAnt) : null, fAtu = fontesNoDia(diaAtual);
+    const resolvidos = compararAlertas(alertas, alertasAnt, fAnt ? fAnt.set : new Set());
+    const parcial = fAnt && fAnt.grupos < fAtu.grupos;
+    if (parcial) $('fDia').insertAdjacentHTML('beforeend', `<span title="O dia anterior tem menos e-mails importados: só é marcado NOVO o que veio de um relatório que existia nos dois dias.">· comparação parcial: ${dataBR(diaAnt)} tem ${fAnt.grupos} de ${fAtu.grupos} relatórios</span>`);
     const vols = fotos('volume'), dbs = fotos('dbOcup'), logs = [...fotos('logSpace'), ...fotos('logThreshold')];
     const antVol = new Map(volsAnt.map(v => [chaveVol(v.srv, v.vol), v])), antDb = new Map(dbsAnt.map(r => [chave(r.srv, r.db), r]));
 
@@ -1231,7 +1256,7 @@ ORDER BY d.name;
     const nc = alertas.filter(a => a.sev === 'crit').length, nw = alertas.filter(a => a.sev === 'warn').length;
     const ncA = alertasAnt ? alertasAnt.filter(a => a.sev === 'crit').length : null, nwA = alertasAnt ? alertasAnt.filter(a => a.sev === 'warn').length : null;
     const novos = alertas.filter(a => a.mudou === 'novo' || a.mudou === 'piorou');
-    const varN = (n, a) => a == null ? '' : n === a ? ` <span class="delta">= ${diaCurto(diaAnt)}</span>` : ` <span class="delta sobe">${n > a ? '▲ +' : '▼ −'}<b>${Math.abs(n - a)}</b> vs ${diaCurto(diaAnt)}</span>`;
+    const varN = (n, a) => a == null || parcial ? '' : n === a ? ` <span class="delta">= ${diaCurto(diaAnt)}</span>` : ` <span class="delta sobe">${n > a ? '▲ +' : '▼ −'}<b>${Math.abs(n - a)}</b> vs ${diaCurto(diaAnt)}</span>`;
     const num = (v, r, attr) => `<div class="num"${attr || ''}><div class="v">${v}</div><div class="r">${r}</div></div>`;
     $('resumo').innerHTML =
       num(`${ic('crit')}${nc}`, 'críticos' + varN(nc, ncA)) + num(`${ic('warn')}${nw}`, 'atenção' + varN(nw, nwA)) +
@@ -1255,7 +1280,7 @@ ORDER BY d.name;
     $('alertas').innerHTML = lst.length ? `<div class="alertas">${lst.slice(0, lim).map(a => {
         const aberto = abertos.has(a.k), n = a.extras ? a.extras.length : 0;
         return `<div class="al ${a.sev}"${attrSrv(a.srv)}>${ic(a.sev)}
-        <div class="onde">${esc(a.obj)} ${badge(a.amb)}${srvHtml(a.srv)}</div>
+        <div class="onde">${srvHtml(a.srv)}<span class="obj">${esc(a.obj)} ${badge(a.amb)}</span></div>
         <div class="oque"><b>${esc(a.oque)}</b>${TAG[a.mudou] || ''}<small>${esc(a.det)}</small></div>
         <button class="link det-btn" data-abre="${esc(a.k)}">${aberto ? 'fechar ▴' : `detalhes${n ? ` <b>+${n}</b>` : ''} ▾`}</button>
         ${aberto ? `<div class="abre">${n ? `<ul class="extras">${a.extras.map(x => `<li>${ic(x.sev)}<span><b>${esc(x.oque)}</b> · ${esc(x.det)}<br><i>${esc(x.acao)}</i></span></li>`).join('')}</ul>` : ''}
@@ -1263,7 +1288,7 @@ ORDER BY d.name;
       : `<div class="vazio">${rec.length ? ic('ok') + (S.cfg.soNovos ? ' Nada novo ou piorado desde o dia anterior.' : ' Nenhum alerta para o filtro atual.') : 'Importe os e-mails para ver os alertas.'}</div>`;
     $('alertas').querySelectorAll('[data-abre]').forEach(b => b.onclick = () => { const k = b.dataset.abre; abertos.has(k) ? abertos.delete(k) : abertos.add(k); render(); });
     $('resolvidos').innerHTML = resolvidos.length ? `<details class="bloco"><summary>${ic('ok')} ${resolvidos.length} resolvido(s) desde ${dataBR(diaAnt)}</summary><div><table><tbody>${
-      resolvidos.map(a => `<tr${attrSrv(a.srv)}><td>${esc(a.obj)} ${badge(a.amb)}${srvHtml(a.srv)}</td><td><small>era:</small> ${esc(a.oque)}<br><small>${esc(a.det)}</small></td></tr>`).join('')}</tbody></table></div></details>` : '';
+      resolvidos.map(a => `<tr${attrSrv(a.srv)}><td>${srvHtml(a.srv)}<span class="obj">${esc(a.obj)} ${badge(a.amb)}</span></td><td><small>era:</small> ${esc(a.oque)}<br><small>${esc(a.det)}</small></td></tr>`).join('')}</tbody></table></div></details>` : '';
 
     renderEvolucao(diaAtual, diaAnt);
 
@@ -1372,9 +1397,9 @@ ORDER BY d.name;
     });
     svg += `<line class="mira" x1="0" x2="0" y1="${mt}" y2="${H - mb}" stroke="var(--ink-2)" style="display:none"/><rect class="alvo" x="${ml - 10}" y="${mt}" width="${iw + 20}" height="${ih}" fill="transparent"/>`;
     el.innerHTML = `<div class="grafico"><div class="leg">${series.map((s, si) =>
-        `<span${attrSrv(s.srv)} title="${esc(s.titulo)} — clique para ver só este servidor"><i style="background:${CORES[si]}"></i><b>${esc(s.nome)}</b> ${esc(curto(s.srv).toUpperCase())} · ${pctTxt(s.pts[s.pts.length - 1].pct)}</span>`).join('')}</div>
+        `<span title="${esc(s.titulo)}"><i style="background:${CORES[si]}"></i><b>${esc(s.nome)}</b> · ${pctTxt(s.pts[s.pts.length - 1].pct)}</span>`).join('')}</div>
       <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Evolução da ocupação por dia">${svg}</svg><div class="dica"></div>
-      <div class="nota-g">Passe o mouse para ver os valores de cada dia · clique no nome para ver só o servidor</div></div>`;
+      <div class="nota-g">Passe o mouse para ver os valores de cada dia</div></div>`;
     const sv = el.querySelector('svg'), dica = el.querySelector('.dica'), mira = sv.querySelector('.mira'), alvo = sv.querySelector('.alvo');
     alvo.onmousemove = e => {
       const r = sv.getBoundingClientRect(), px = (e.clientX - r.left) * W / r.width;
@@ -1399,15 +1424,16 @@ ORDER BY d.name;
       .filter(o => o.pts.length && !(minTotal && o.pts[o.pts.length - 1].total < minTotal));
   }
   function renderEvolucao(diaAtual, diaAnt) {
+    $('evoSrv').style.display = S.cfg.srv ? '' : 'none';
     const modo = S.cfg.evoModo || 'subiram';
     $('evoModo').innerHTML = `<span>Mostrar</span><div class="seg"><button data-m="subiram" class="${modo === 'subiram' ? 'on' : ''}">os 5 que mais subiram</button><button data-m="cheios" class="${modo === 'cheios' ? 'on' : ''}">os 5 mais cheios</button></div>
-      <span>nos últimos 14 dias${S.cfg.srv ? ' · só o servidor selecionado' : ''}</span>`;
+      <span>deste servidor nos últimos 14 dias</span>`;
     $('evoModo').querySelectorAll('[data-m]').forEach(b => b.onclick = () => { S.cfg.evoModo = b.dataset.m; salvar(); render(); });
     const ultimo = o => o.pts[o.pts.length - 1].pct, subiu = o => ultimo(o) - o.pts[0].pct;
     const top = l => (modo === 'subiram' && l.some(o => subiu(o) >= 0.05) ? l.filter(o => subiu(o) >= 0.05) : l).sort((a, b) => modo === 'subiram' ? (subiu(b) - subiu(a)) || (ultimo(b) - ultimo(a)) : (ultimo(b) - ultimo(a))).slice(0, 5);
     const sDb = top(seriesEvo(S.evo.db, diaAtual, PEQUENO)).map(o => ({ srv: o.e.srv, nome: o.e.nome, titulo: `${o.e.nome} · ${o.e.srv}`, pts: o.pts }));
     const sVol = top(seriesEvo(S.evo.vol, diaAtual)).map(o => ({ srv: o.e.srv, nome: nomeVol(o.e.nome), titulo: `${o.e.nome} · ${o.e.srv}`, pts: o.pts }));
-    const vazio = `Ainda há só um dia com esse e-mail. Importe os e-mails de outro dia para ver a evolução.`;
+    const vazio = `Este servidor ainda tem só um dia com esse e-mail. Importe os e-mails de outro dia para ver a evolução.`;
     grafico($('gBancos'), sDb, p => `usado ${gb(p.used)} de ${gb(p.total)} · livre ${gb(p.free)}`, vazio);
     grafico($('gDiscos'), sVol, p => `livre ${gbG(p.free)} de ${gbG(p.total)}`, vazio);
 
@@ -1418,7 +1444,7 @@ ORDER BY d.name;
       return a && b && a.d !== b.d ? { e: o.e, a, b, dp: b.pct - a.pct } : null;
     }).filter(x => x && Math.abs(x.dp) >= 0.05).sort((x, y) => y.dp - x.dp);
     const tab = (lst, tit, nome, extra) => lst.length ? `<table><thead><tr><th>${tit}</th><th class="n">${diaCurto(diaAnt)}</th><th class="n">${diaCurto(diaAtual)}</th><th class="n">Variação</th><th class="n">${extra.t}</th></tr></thead><tbody>${
-        lst.slice(0, 8).map(x => `<tr${attrSrv(x.e.srv)}><td>${esc(nome(x.e))} ${badge(x.e.amb)}${srvHtml(x.e.srv)}</td><td class="n">${pctTxt(x.a.pct)}</td><td class="n"><b>${pctTxt(x.b.pct)}</b></td>
+        lst.slice(0, 8).map(x => `<tr${attrSrv(x.e.srv)}><td>${srvHtml(x.e.srv)}<span class="obj">${esc(nome(x.e))} ${badge(x.e.amb)}</span></td><td class="n">${pctTxt(x.a.pct)}</td><td class="n"><b>${pctTxt(x.b.pct)}</b></td>
           <td class="n">${x.dp > 0 ? '▲ +' : '▼ −'}${nf1.format(Math.abs(x.dp))} pp</td><td class="n">${extra.v(x)}</td></tr>`).join('')}</tbody></table>`
       : `<div class="vazio">${diaAnt ? 'Nenhuma mudança entre os dois dias.' : 'Importe os e-mails de outro dia para comparar.'}</div>`;
     $('mDiscos').innerHTML = tab(mudou(S.evo.vol), 'Disco', e => e.nome, { t: 'Livre (variação)', v: x => `${gbG(x.b.free)}<br><small>${x.b.free - x.a.free > 0 ? '+' : '−'}${gbG(Math.abs(x.b.free - x.a.free))}</small>` });
