@@ -26,11 +26,25 @@ Também dá para arrastar arquivos ou pastas (**.msg**, **.eml** ou **.txt**) na
 | `[database]-[autogrowth]` | LOGICAL.NAME SEGMENT.NAME / AUTOGROWTH(%) | autogrowth |
 Outros formatos ficam guardados em "Formatos ainda sem regra".
 
+## Abas e dias
+A tela é dividida em abas: **Resumo** (o que precisa de ação), **Evolução** (gráficos), **Discos e bancos**, **Crescimento**,
+**Log, autogrowth e backup** e **Importar**.
+
+Importe os e-mails de vários dias: cada dia fica guardado (15 dias para a tela, 90 dias para os gráficos).
+- O seletor **Dia** mostra o painel como estava naquele dia e compara com o dia anterior que tem dados.
+- No Resumo: **NOVO** e **PIOROU** marcam o que mudou; "resolvidos" lista o que saiu da lista de ação.
+- As listas de discos e bancos mostram a variação em pontos percentuais (▲ +4,9 pp desde 16/12).
+- **Evolução**: um gráfico de linhas para bancos e outro para discos (os 5 que mais subiram ou os 5 mais cheios),
+  e as tabelas "O que mais mudou" entre os dois dias.
+- Arquivos .msg e .eml trazem a própria data. Para .txt, escolha a data na aba Importar antes de importar.
+
 ## Consultas por servidor (somente SELECT)
 Clique em qualquer item de um servidor. Aparece uma barra com **📋 Script de autogrowth** e **📋 Script do que falta**.
 O painel gera o script já com o nome do servidor. Rode no SSMS (resultado em Grid), use **Copy with Headers** e cole na mesma janela.
 - **Autogrowth:** crescimento de cada arquivo (MB, % ou desligado), MAXSIZE e espaço livre no disco.
-- **O que falta:** estado do banco, recovery, por que o log não libera espaço, AG e últimos backups (full, diff e log, pelo msdb).
+- **O que falta:** estado do banco, recovery, por que o log não libera espaço, AG e últimos backups (full, diff e log, pelo msdb), **mais o autogrowth**.
+  O resultado vem em 2 grades: copie as duas com "Copy with Headers" e cole uma embaixo da outra no mesmo campo.
+- **Tema:** no canto superior direito, escolha Automático (segue o Windows), Claro ou Escuro.
 Os scripts só leem views de sistema e `msdb.dbo.backupset`: não criam nem alteram nada.
 Precisam da permissão VIEW SERVER STATE e de leitura no msdb.
 

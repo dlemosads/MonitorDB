@@ -39,6 +39,48 @@ button, input, textarea, select { font: inherit; color: inherit; }
 .link { background: none; border: 0; padding: 0; color: var(--bar); cursor: pointer; font-size: 12px; }
 .faixa { border: 1px solid var(--border); border-left: 4px solid var(--bar); background: var(--surface); border-radius: 8px; padding: 10px 14px; margin: 14px 0 0; font-size: 13px; }
 
+/* abas: uma coisa de cada vez na tela */
+.abas { display: flex; flex-wrap: wrap; gap: 2px; margin-top: 16px; border-bottom: 1px solid var(--border); }
+.abas button { border: 0; background: none; padding: 8px 14px; cursor: pointer; color: var(--ink-2); font-size: 14px; white-space: nowrap; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.abas button:hover { color: var(--ink); }
+.abas button.on { color: var(--ink); font-weight: 600; border-bottom-color: var(--bar); }
+.abas .cont { display: inline-block; min-width: 18px; padding: 0 5px; margin-left: 5px; border-radius: 9px; font-size: 11px; font-weight: 700; background: var(--crit); color: #fff; }
+section[data-aba] { display: none; } section[data-aba].on { display: block; }
+
+/* dias */
+.dias { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 10px; font-size: 13px; color: var(--ink-2); }
+.dias .seg button { font-variant-numeric: tabular-nums; }
+.dias b { color: var(--ink); font-weight: 600; }
+
+/* comparação entre dias */
+.tag { display: inline-block; font-size: 10px; font-weight: 700; letter-spacing: .03em; padding: 1px 6px; border-radius: 4px; vertical-align: 1px; margin-left: 4px; }
+.tag.novo { background: var(--bar); color: #fff; }
+.tag.piorou { background: var(--crit); color: #fff; }
+.tag.melhorou { border: 1px solid var(--good); color: var(--ink); }
+.delta { font-size: 11px; color: var(--ink-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.delta.sobe b { color: var(--ink); }
+
+/* gráficos */
+.grafico { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px 6px; position: relative; }
+.grafico svg { display: block; width: 100%; height: auto; overflow: visible; }
+.grafico .leg { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--ink-2); margin-bottom: 6px; }
+.grafico .leg span { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.grafico .leg i { width: 12px; height: 3px; border-radius: 2px; display: inline-block; }
+.grafico .leg b { color: var(--ink); font-weight: 600; }
+.grafico .dica { position: absolute; pointer-events: none; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font-size: 12px;
+  box-shadow: 0 4px 14px rgba(0,0,0,.12); min-width: 190px; display: none; z-index: 2; }
+.grafico .dica div { display: flex; justify-content: space-between; gap: 12px; align-items: center; }
+.grafico .dica i { width: 10px; height: 3px; border-radius: 2px; display: inline-block; margin-right: 6px; }
+.grafico .nota-g { font-size: 11px; color: var(--ink-2); margin-top: 4px; }
+:root { --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s5: #ee7fac; }
+:root[data-tema="escuro"] { --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b; }
+@media (prefers-color-scheme: dark) { :root:not([data-tema="claro"]) { --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b; } }
+
+/* linha de alerta: compacta, com "detalhes" para abrir */
+.al .det-btn { white-space: nowrap; }
+.al .abre { grid-column: 3 / -1; font-size: 12px; color: var(--ink-2); }
+.al .abre .acao-txt { margin-top: 6px; } .al .abre .acao-txt b { color: var(--ink); font-weight: 600; }
+
 /* filtros */
 .filtros { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; margin-top: 14px; font-size: 13px; }
 .filtros select, .filtros input { border: 1px solid var(--border); border-radius: 6px; padding: 5px 8px; background: var(--page); }
@@ -47,7 +89,7 @@ button, input, textarea, select { font: inherit; color: inherit; }
 .seg button.on { background: var(--hover); color: var(--ink); font-weight: 600; box-shadow: inset 0 -2px 0 var(--bar); }
 
 /* números */
-.resumo { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-top: 14px; }
+.resumo { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 14px; }
 .num { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; }
 .num .v { font-size: 28px; font-weight: 650; line-height: 1.1; display: flex; align-items: center; gap: 8px; }
 .num .r { font-size: 12px; color: var(--ink-2); }
@@ -60,7 +102,7 @@ button, input, textarea, select { font: inherit; color: inherit; }
 
 /* alertas */
 .alertas { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
-.al { display: grid; grid-template-columns: 22px minmax(190px, 260px) 1fr minmax(180px, 290px); gap: 12px; padding: 9px 14px; border-bottom: 1px solid var(--grid); align-items: start; font-size: 13px; }
+.al { display: grid; grid-template-columns: 22px minmax(200px, 290px) 1fr auto; gap: 12px; padding: 9px 14px; border-bottom: 1px solid var(--grid); align-items: start; font-size: 13px; }
 .al:last-child { border-bottom: 0; }
 .al.crit { box-shadow: inset 3px 0 0 var(--crit); }
 .al .onde { word-break: break-all; }
@@ -122,7 +164,7 @@ textarea { width: 100%; height: 120px; border: 1px solid var(--border); border-r
 .msg { font-size: 12px; color: var(--ink-2); }
 .nota { font-size: 12px; color: var(--ink-2); margin-top: 8px; }
 .drop { border: 2px dashed var(--border); border-radius: 10px; padding: 18px; text-align: center; color: var(--ink-2); font-size: 13px; }
-@media (max-width: 1000px) { .resumo { grid-template-columns: repeat(2, 1fr); } .dois { grid-template-columns: 1fr; } .al { grid-template-columns: 22px 1fr; } .al .oque, .al .acao { grid-column: 2; } }
+@media (max-width: 1000px) { .resumo { grid-template-columns: repeat(2, 1fr); } .dois { grid-template-columns: 1fr; } .al { grid-template-columns: 22px 1fr; } .al .oque, .al .acao, .al .abre, .al .det-btn { grid-column: 2; } }
 </style>
 </head>
 <body>
@@ -141,39 +183,65 @@ textarea { width: 100%; height: 120px; border: 1px solid var(--border); border-r
       <button data-v="">Todos</button><button data-v="p">Produção</button><button data-v="h">Homologação</button><button data-v="d">Desenvolvimento</button>
     </div>
     <span>Empresa</span> <select id="fEmp"></select>
-    <input type="search" id="fBusca" placeholder="Buscar servidor ou banco" style="width:220px">
+    <input type="search" id="fBusca" placeholder="Buscar servidor ou banco" style="width:200px">
     <span id="fSrv"></span>
     <span style="flex:1"></span>
     <button class="btn pri" id="btnPasta" title="Relê a pasta dos e-mails (e as subpastas) e importa só os arquivos novos">⟳ Atualizar da pasta</button>
-    <button class="btn" id="btnAbrirImport">Importar e-mails</button>
   </div>
+  <div class="dias" id="fDia"></div>
 
   <div id="barraSrv"></div>
 
-  <div class="resumo" id="resumo"></div>
+  <nav class="abas" id="abas">
+    <button data-aba="resumo">Resumo</button>
+    <button data-aba="evolucao">Evolução</button>
+    <button data-aba="espaco">Discos e bancos</button>
+    <button data-aba="cresc">Crescimento</button>
+    <button data-aba="saude">Log, autogrowth e backup</button>
+    <button data-aba="importar">Importar</button>
+  </nav>
 
-  <h2>Ação necessária <small>do mais grave para o menos grave · produção primeiro</small></h2>
-  <div id="alertas"></div>
+  <section data-aba="resumo">
+    <div class="resumo" id="resumo"></div>
+    <h2>Ação necessária <small id="subAlertas"></small></h2>
+    <div id="alertas"></div>
+    <div id="resolvidos"></div>
+  </section>
 
-  <div class="dois">
-    <div><h2>Discos mais cheios <small>e-mail [space]-[volume]</small></h2><div id="lDiscos"></div></div>
-    <div><h2>Bancos mais cheios <small>e-mail [space.db]-[ocup] · previsão quando há crescimento</small></h2><div id="lBancos"></div></div>
-  </div>
-  <div class="dois">
-    <div><h2>Crescimento de bancos <small>último dia · [space.db]-[growth]</small></h2><div id="lCrescDb"></div></div>
-    <div><h2>Tabelas que mais cresceram <small>último dia · [space.tb]-[growth]</small></h2><div id="lCrescTb"></div></div>
-  </div>
-  <h2>Log de transações <small>[space.lg] e alertas de threshold</small></h2><div id="lLog"></div>
-  <h2>Autogrowth dos arquivos <small>consulta do painel e e-mail [database]-[autogrowth] · clique num servidor para gerar o script</small></h2>
-  <div id="lAuto"></div>
+  <section data-aba="evolucao">
+    <div class="dias" id="evoModo"></div>
+    <div class="dois">
+      <div><h2>Ocupação dos bancos <small>% do espaço alocado em uso</small></h2><div id="gBancos"></div></div>
+      <div><h2>Ocupação dos discos <small>% do volume em uso</small></h2><div id="gDiscos"></div></div>
+    </div>
+    <h2>O que mais mudou <small id="subMudou"></small></h2>
+    <div class="dois"><div id="mDiscos"></div><div id="mBancos"></div></div>
+  </section>
 
-  <h2>Backup e estado dos bancos <small>consulta "o que falta no painel" · clique num servidor para gerar</small></h2>
-  <div id="lBkp"></div>
+  <section data-aba="espaco">
+    <div class="dois">
+      <div><h2>Discos mais cheios <small>[space]-[volume]</small></h2><div id="lDiscos"></div></div>
+      <div><h2>Bancos mais cheios <small>[space.db]-[ocup] · previsão quando há crescimento</small></h2><div id="lBancos"></div></div>
+    </div>
+  </section>
 
-  <details class="bloco"><summary>Maiores tabelas <small class="msg">([space.tb]-[ocup])</small></summary><div id="lMaiores"></div></details>
+  <section data-aba="cresc">
+    <div class="dois">
+      <div><h2>Crescimento de bancos <small>[space.db]-[growth]</small></h2><div id="lCrescDb"></div></div>
+      <div><h2>Tabelas que mais cresceram <small>[space.tb]-[growth]</small></h2><div id="lCrescTb"></div></div>
+    </div>
+    <h2>Maiores tabelas <small>[space.tb]-[ocup]</small></h2><div id="lMaiores"></div>
+  </section>
 
-  <details class="bloco" id="painelImport">
-    <summary>Importar e-mails · e-mails importados · backup</summary>
+  <section data-aba="saude">
+    <h2>Log de transações <small>[space.lg] e alertas de threshold</small></h2><div id="lLog"></div>
+    <h2>Autogrowth dos arquivos <small>consulta do painel e e-mail [database]-[autogrowth] · clique num servidor para gerar o script</small></h2>
+    <div id="lAuto"></div>
+    <h2>Backup e estado dos bancos <small>consulta "o que falta" · clique num servidor para gerar o script</small></h2>
+    <div id="lBkp"></div>
+  </section>
+
+  <section data-aba="importar" id="painelImport">
     <div>
       <div class="linha" style="margin:0 0 10px">
         <button class="btn pri" id="btnPasta2">⟳ Atualizar da pasta</button>
@@ -214,9 +282,10 @@ textarea { width: 100%; height: 120px; border: 1px solid var(--border); border-r
         ⛔ recovery FULL sem backup de log · ⚠️ full há mais de 8 dias (sem diferencial recente) · ⚠️ log há mais de 24 h ·
         ⚠️ log preso (transação aberta, replicação, AG) · ⚠️ AUTO_SHRINK, AUTO_CLOSE ou PAGE_VERIFY diferente de CHECKSUM.
         Em AG, os alertas de backup ficam em ⚠️ (o backup pode rodar em outra réplica) e não são avaliados na secundária.
+        <b>Dias:</b> o painel mostra o dia escolhido (o e-mail mais recente até ele, de cada assunto) e compara com o dia anterior que tem dados.
       </div>
     </div>
-  </details>
+  </section>
 </div>
 
 <dialog id="dlg">
@@ -279,7 +348,11 @@ textarea { width: 100%; height: 120px; border: 1px solid var(--border); border-r
   // ------------------------------------------------------------------ estado (fica neste navegador)
   // snap: última versão de cada e-mail "foto" (ocupação, volume, log...) · cresc: e-mails de crescimento por dia
   // hist: ocupação de cada banco por dia (para calcular crescimento real) · recebidos: controle das importações
-  const novo = () => ({ snap: {}, cresc: {}, hist: {}, outros: {}, recebidos: {}, arquivos: {}, cfg: { amb: '', empresa: '', busca: '' } });
+  // snapDias: cada e-mail "foto" guardado por dia (últimos 15 dias) → permite ver e comparar dias
+  // evo: ocupação por dia de cada banco e disco (90 dias) → gráficos de evolução
+  const novo = () => ({ snap: {}, snapDias: {}, evo: { db: {}, vol: {} }, cresc: {}, hist: {}, outros: {}, recebidos: {}, arquivos: {},
+    cfg: { amb: '', empresa: '', busca: '', aba: 'resumo', dia: '' } });
+  const DIAS_FOTO = 15, DIAS_EVO = 90;
   let S;
   try { S = JSON.parse(localStorage.getItem(CHAVE)); } catch (e) { S = null; }
   if (S) S = Object.assign(novo(), S);
@@ -383,6 +456,27 @@ textarea { width: 100%; height: 120px; border: 1px solid var(--border); border-r
   const idLinha = r => [curto(r.srv), r.db, r.schema, r.tabela, r.vol, r.arquivo].join('|').toLowerCase();
 
   // ------------------------------------------------------------------ importação
+  // guarda a "foto" do dia (a última importada daquele dia vale) e descarta dias antigos
+  function registrarDia(grupo, d, rows) {
+    const g = S.snapDias[grupo] || (S.snapDias[grupo] = {});
+    g[d] = rows;
+    Object.keys(g).sort().slice(0, -DIAS_FOTO).forEach(x => delete g[x]);
+  }
+  // evolução diária de ocupação (bancos e discos) para os gráficos
+  function registrarEvo(tipo, rows, d, meta) {
+    if (tipo !== 'dbOcup' && tipo !== 'volume') return;
+    const alvo = tipo === 'dbOcup' ? S.evo.db : S.evo.vol;
+    rows.forEach(r => {
+      if (r.pct == null) return;
+      const k = tipo === 'dbOcup' ? chave(r.srv, r.db) : chaveVol(r.srv, r.vol);
+      const e = alvo[k] || (alvo[k] = { srv: r.srv, nome: tipo === 'dbOcup' ? r.db : r.vol, amb: meta.amb, empresa: meta.empresa, pts: [] });
+      e.pts = e.pts.filter(p => p.d !== d);
+      e.pts.push(tipo === 'dbOcup' ? { d, pct: r.pct, used: r.used, total: r.total, free: r.free } : { d, pct: r.pct, total: r.total, free: r.free });
+      e.pts.sort((a, b) => a.d.localeCompare(b.d));
+      if (e.pts.length > DIAS_EVO) e.pts.splice(0, e.pts.length - DIAS_EVO);
+    });
+  }
+
   // resultado copiado da grade do SSMS ("Copy with Headers"): colunas separadas por TAB
   function extrairTsv(txt) {
     const L = txt.split(/\r?\n/), tabs = [];
@@ -417,6 +511,7 @@ textarea { width: 100%; height: 120px; border: 1px solid var(--border); border-r
       const meta = metaServidor(srv), assunto = `Consulta do painel · ${srv}`;
       const atual = S.snap[grupo];
       if (!atual || atual.data <= d) S.snap[grupo] = { tipo, assunto, ...meta, data: d, quando: rs[0].quando, rows: rs };
+      registrarDia(grupo, d, rs);
       S.recebidos[grupo] = { tipo, assunto, ...meta, data: S.snap[grupo].data, linhas: S.snap[grupo].rows.length };
       res[tipo] = (res[tipo] || 0) + rs.length;
     });
@@ -445,6 +540,8 @@ textarea { width: 100%; height: 120px; border: 1px solid var(--border); border-r
       } else {
         const atual = S.snap[grupo];
         if (!atual || atual.data <= d) S.snap[grupo] = { tipo, assunto, ...meta, data: d, rows };
+        registrarDia(grupo, d, rows);
+        registrarEvo(tipo, rows, d, meta);
         if (tipo === 'dbOcup') rows.forEach(r => {
           if (r.used == null) return;
           const k = chave(r.srv, r.db), h = (S.hist[k] = (S.hist[k] || []).filter(x => x.data !== d));
@@ -627,7 +724,6 @@ textarea { width: 100%; height: 120px; border: 1px solid var(--border); border-r
     S.arquivos = S.arquivos || {};
     const todos = [...files].filter(f => /\.(txt|eml|msg)$/i.test(f.name));
     const validos = soNovos ? todos.filter(f => !S.arquivos[idArq(f)]) : todos;
-    $('painelImport').open = true;
     if (!todos.length) { $('msgImport').textContent = 'Nenhum arquivo .msg, .eml ou .txt encontrado.'; return; }
     if (!validos.length) { $('msgImport').textContent = `Nenhum e-mail novo: os ${nf.format(todos.length)} arquivo(s) da pasta já tinham sido importados.`; return; }
     $('msgImport').textContent = `Lendo ${nf.format(validos.length)} arquivo(s)…`;
@@ -671,10 +767,10 @@ textarea { width: 100%; height: 120px; border: 1px solid var(--border); border-r
       let h = trocar ? null : await pastaGuardada();
       if (h && (await h.requestPermission({ mode: 'read' })) !== 'granted') h = null;
       if (!h) { h = await window.showDirectoryPicker({ id: 'monitorbd', mode: 'read' }); await idb('readwrite', s => s.put(h, 'pasta')).catch(() => {}); }
-      $('painelImport').open = true; $('msgImport').textContent = `Procurando e-mails em "${h.name}"…`;
+      $('msgImport').textContent = `Procurando e-mails em "${h.name}"…`;
       await importarArquivos(await arquivosDaPasta(h), true);
       mostrarPasta();
-    } catch (e) { if (e.name !== 'AbortError') { $('msgImport').textContent = 'Não consegui abrir a pasta: ' + e.message + '. Use "Escolher pasta" abaixo.'; $('painelImport').open = true; } }
+    } catch (e) { if (e.name !== 'AbortError') { $('msgImport').textContent = 'Não consegui abrir a pasta: ' + e.message + '. Use "escolher pasta" na aba Importar.'; irAba('importar'); } }
   }
   async function mostrarPasta() {
     const h = await pastaGuardada();
@@ -700,11 +796,28 @@ textarea { width: 100%; height: 120px; border: 1px solid var(--border); border-r
   const casaTxt = (...txt) => { const b = (S.cfg.busca || '').toLowerCase(); return !b || txt.some(t => String(t || '').toLowerCase().includes(b)); };
   const doSrv = s => !S.cfg.srv || curto(s) === S.cfg.srv;                 // filtro por clique no servidor
   const casa = (srv, ...txt) => doSrv(srv) && casaTxt(srv, ...txt);
-  const fotos = tipo => Object.values(S.snap).filter(g => g.tipo === tipo && passa(g))
-    .flatMap(g => g.rows.map(r => ({ ...r, amb: g.amb, empresa: g.empresa, data: g.data }))).filter(r => casa(r.srv, r.db, r.vol, r.tabela));
+  // dia em exibição: o painel mostra "como estava" nesse dia (o e-mail mais recente até ele, de cada assunto)
+  let diaVista = '9999-12-31';
+  const naoPassa = (d, lim) => d > lim;
+  function linhasDoDia(grupo, g) {
+    const dias = S.snapDias[grupo];
+    if (dias) { const d = Object.keys(dias).filter(x => !naoPassa(x, diaVista)).sort().pop(); return d ? { d, rows: dias[d] } : null; }
+    return g.data <= diaVista ? { d: g.data, rows: g.rows } : null;
+  }
+  const fotos = tipo => Object.entries(S.snap).filter(([, g]) => g.tipo === tipo && passa(g)).flatMap(([k, g]) => {
+    const x = linhasDoDia(k, g); return x ? x.rows.map(r => ({ ...r, amb: g.amb, empresa: g.empresa, data: x.d })) : [];
+  }).filter(r => casa(r.srv, r.db, r.vol, r.tabela));
   const ultimoDia = tipo => Object.values(S.cresc).filter(g => g.tipo === tipo && passa(g)).flatMap(g => {
-    const d = Object.keys(g.dias).sort().pop(); return d ? g.dias[d].map(r => ({ ...r, amb: g.amb, empresa: g.empresa, data: d })) : [];
+    const d = Object.keys(g.dias).filter(x => x <= diaVista).sort().pop(); return d ? g.dias[d].map(r => ({ ...r, amb: g.amb, empresa: g.empresa, data: d })) : [];
   }).filter(r => casa(r.srv, r.db, r.tabela));
+  // dias que têm algum e-mail importado
+  function diasComDados() {
+    const s = new Set();
+    Object.values(S.snapDias).forEach(g => Object.keys(g).forEach(d => s.add(d)));
+    Object.values(S.cresc).forEach(g => Object.keys(g.dias).forEach(d => s.add(d)));
+    Object.values(S.snap).forEach(g => s.add(g.data));
+    return [...s].sort();
+  }
   // nome do servidor: 1ª parte em destaque (BI.prd.sql.hdi.br)
   const srvHtml = s => { s = String(s || ''); const i = s.indexOf('.'); return `<span class="srv" title="Clique para ver só este servidor"><b>${esc(i < 0 ? s : s.slice(0, i))}</b>${esc(i < 0 ? '' : s.slice(i))}</span>`; };
   const attrSrv = s => ` data-srv="${esc(s)}"`;
@@ -714,11 +827,13 @@ textarea { width: 100%; height: 120px; border: 1px solid var(--border); border-r
   function taxas() {
     const t = {};
     Object.values(S.cresc).filter(g => g.tipo === 'dbGrowth').forEach(g => {
-      const ds = Object.keys(g.dias).sort(), soma = {};
+      const ds = Object.keys(g.dias).filter(d => d <= diaVista).sort(), soma = {};
+      if (!ds.length) return;
       ds.forEach(d => g.dias[d].forEach(r => { const k = chave(r.srv, r.db); soma[k] = (soma[k] || 0) + (r.cresc || 0); }));
       Object.entries(soma).forEach(([k, s]) => { t[k] = { v: s / ds.length, fonte: `e-mail de crescimento, ${ds.length} dia(s)` }; });
     });
     Object.entries(S.hist).forEach(([k, h]) => {
+      h = h.filter(x => x.data <= diaVista);
       if (h.length < 2) return;
       const a = h[0], b = h[h.length - 1], dd = difDias(a.data, b.data);
       if (dd >= 1) t[k] = { v: (b.used - a.used) / dd, fonte: `ocupação, ${h.length} e-mails` };
@@ -970,7 +1085,8 @@ ORDER BY d.name;
 
     // crescimento de bancos: ≥ 5% num dia, ou ≥ 3x a média dos dias anteriores
     Object.values(S.cresc).filter(g => g.tipo === 'dbGrowth' && passa(g)).forEach(g => {
-      const ds = Object.keys(g.dias).sort(), ult = ds[ds.length - 1], ant = ds.slice(0, -1);
+      const ds = Object.keys(g.dias).filter(d => d <= diaVista).sort(), ult = ds[ds.length - 1], ant = ds.slice(0, -1);
+      if (!ult) return;
       (g.dias[ult] || []).filter(r => casa(r.srv, r.db)).forEach(r => {
         const k = chave(r.srv, r.db);
         const prev = ant.map(d => (g.dias[d].find(x => chave(x.srv, x.db) === k) || { cresc: 0 }).cresc);
@@ -1030,7 +1146,55 @@ ORDER BY d.name;
       <div class="vl">${i.valor}${i.extra ? `<small>${i.extra}</small>` : ''}</div></div>`).join('')}${maisBtn(id, itens.length, lim)}</div>`;
   }
 
+  const diaCurto = d => d ? d.slice(8, 10) + '/' + d.slice(5, 7) : '—';
+  // faixa do topo: orientação inicial ou o resultado da última importação
+  let avisoVisto = '';
+  function desenharAviso() {
+    const t = $('msgImport').textContent;
+    if (!Object.keys(S.recebidos).length) { $('faixa').innerHTML = '<div class="faixa">Comece em <b>⟳ Atualizar da pasta</b> e escolha a pasta onde o seu script salva os .msg (as subpastas também são lidas).</div>'; return; }
+    $('faixa').innerHTML = t && t !== avisoVisto ? `<div class="faixa">${esc(t)} <button class="link" id="btnAvisoOk">ok</button></div>` : '';
+    if ($('btnAvisoOk')) $('btnAvisoOk').onclick = () => { avisoVisto = t; desenharAviso(); };
+  }
+  const abertos = new Set();
+  function irAba(a) { S.cfg.aba = a; salvar(); mostrarAba(); }
+  function mostrarAba() {
+    const a = S.cfg.aba || 'resumo';
+    document.querySelectorAll('#abas button').forEach(b => b.classList.toggle('on', b.dataset.aba === a));
+    document.querySelectorAll('section[data-aba]').forEach(s => s.classList.toggle('on', s.dataset.aba === a));
+  }
+  // compara o dia em exibição com o anterior: NOVO / PIOROU / MELHOROU e a lista de resolvidos
+  function compararAlertas(alertas, alertasAnt) {
+    if (!alertasAnt) return [];
+    const ant = new Map(alertasAnt.map(a => [a.k, a]));
+    alertas.forEach(a => {
+      const p = ant.get(a.k);
+      a.mudou = !p ? 'novo' : p.sev === 'warn' && a.sev === 'crit' ? 'piorou' : p.sev === 'crit' && a.sev === 'warn' ? 'melhorou' : '';
+    });
+    const atu = new Set(alertas.map(a => a.k));
+    return alertasAnt.filter(a => !atu.has(a.k));
+  }
+  const TAG = { novo: '<span class="tag novo" title="Não estava no dia anterior">NOVO</span>', piorou: '<span class="tag piorou" title="Era atenção no dia anterior">PIOROU</span>',
+    melhorou: '<span class="tag melhorou" title="Era crítico no dia anterior">MELHOROU</span>' };
+  // variação de um valor entre o dia anterior e o atual (só se veio um e-mail mais novo)
+  function deltaHtml(atual, anterior, campo, fmt, unidade) {
+    if (!anterior || anterior.data === atual.data || atual[campo] == null || anterior[campo] == null) return '';
+    const d = atual[campo] - anterior[campo];
+    if (Math.abs(d) < 0.05) return `<span class="delta">= desde ${diaCurto(anterior.data)}</span>`;
+    return `<span class="delta ${d > 0 ? 'sobe' : ''}">${d > 0 ? '▲' : '▼'} <b>${d > 0 ? '+' : '−'}${fmt(Math.abs(d))}${unidade || ''}</b> desde ${diaCurto(anterior.data)}</span>`;
+  }
+
   function render() {
+    // dia em exibição e dia de comparação
+    const dias = diasComDados();
+    if (S.cfg.dia && !dias.includes(S.cfg.dia)) S.cfg.dia = '';
+    const diaAtual = S.cfg.dia || dias[dias.length - 1] || hoje();
+    const diaAnt = dias.filter(d => d < diaAtual).pop() || null;
+    const ultDias = dias.slice(-7);
+    $('fDia').innerHTML = dias.length ? `<span>Dia</span><div class="seg">${ultDias.map(d =>
+        `<button data-dia="${d}" class="${d === diaAtual ? 'on' : ''}" title="${dataBR(d)}">${diaCurto(d)}${d === hoje() ? ' (hoje)' : ''}</button>`).join('')}</div>
+      <span>${diaAnt ? `mostrando <b>${dataBR(diaAtual)}</b> · comparando com <b>${dataBR(diaAnt)}</b>` : 'importe os e-mails de outro dia para comparar'}</span>` : '';
+    $('fDia').querySelectorAll('[data-dia]').forEach(b => b.onclick = () => { S.cfg.dia = b.dataset.dia === dias[dias.length - 1] ? '' : b.dataset.dia; salvar(); render(); });
+
     // filtros
     $('fAmb').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === (S.cfg.amb || '')));
     const emps = [...new Set(Object.values(S.recebidos).map(r => r.empresa))].sort();
@@ -1052,33 +1216,61 @@ ORDER BY d.name;
 
     const rec = Object.values(S.recebidos), ultima = rec.map(r => r.data).sort().pop();
     $('meta').textContent = rec.length ? `${rec.length} relatório(s) importado(s) · mais recente de ${dataBR(ultima)}` : 'Nenhum e-mail importado ainda';
-    $('faixa').innerHTML = !rec.length ? '<div class="faixa">Comece em <b>⟳ Atualizar da pasta</b> e escolha a pasta onde o seu script salva os .msg (as subpastas também são lidas).</div>' : '';
+    desenharAviso();
 
+    // alertas do dia anterior (para comparar) e do dia em exibição
+    let alertasAnt = null, volsAnt = [], dbsAnt = [];
+    if (diaAnt) { diaVista = diaAnt; alertasAnt = gerarAlertas(); volsAnt = fotos('volume'); dbsAnt = fotos('dbOcup'); }
+    diaVista = diaAtual;
     const alertas = gerarAlertas(), T = taxas();
+    const resolvidos = compararAlertas(alertas, alertasAnt);
     const vols = fotos('volume'), dbs = fotos('dbOcup'), logs = [...fotos('logSpace'), ...fotos('logThreshold')];
+    const antVol = new Map(volsAnt.map(v => [chaveVol(v.srv, v.vol), v])), antDb = new Map(dbsAnt.map(r => [chave(r.srv, r.db), r]));
 
-    // números
+    // números (4): críticos, atenção, novos/piorados, resolvidos
     const nc = alertas.filter(a => a.sev === 'crit').length, nw = alertas.filter(a => a.sev === 'warn').length;
-    const num = (v, r) => `<div class="num"><div class="v">${v}</div><div class="r">${r}</div></div>`;
+    const ncA = alertasAnt ? alertasAnt.filter(a => a.sev === 'crit').length : null, nwA = alertasAnt ? alertasAnt.filter(a => a.sev === 'warn').length : null;
+    const novos = alertas.filter(a => a.mudou === 'novo' || a.mudou === 'piorou');
+    const varN = (n, a) => a == null ? '' : n === a ? ` <span class="delta">= ${diaCurto(diaAnt)}</span>` : ` <span class="delta sobe">${n > a ? '▲ +' : '▼ −'}<b>${Math.abs(n - a)}</b> vs ${diaCurto(diaAnt)}</span>`;
+    const num = (v, r, attr) => `<div class="num"${attr || ''}><div class="v">${v}</div><div class="r">${r}</div></div>`;
     $('resumo').innerHTML =
-      num(`${ic('crit')}${nc}`, 'alertas críticos') + num(`${ic('warn')}${nw}`, 'alertas de atenção') +
-      num(nf.format(vols.filter(v => v.pct >= 95).length), `discos ≥ 95% usados <br>de ${nf.format(vols.length)} listados`) +
-      num(nf.format(dbs.filter(r => r.pct >= 95 && !(r.total < PEQUENO)).length), `bancos ≥ 95% ocupados <br>de ${nf.format(dbs.length)} listados (sem contar &lt; 1 GB)`) +
-      num(nf.format(logs.filter(r => r.pct >= 70).length), `logs ≥ 70% usados <br>de ${nf.format(logs.length)} listados`);
+      num(`${ic('crit')}${nc}`, 'críticos' + varN(nc, ncA)) + num(`${ic('warn')}${nw}`, 'atenção' + varN(nw, nwA)) +
+      (alertasAnt
+        ? num(`<span class="tag novo" style="font-size:12px">NOVO</span>${novos.length}`, `novos ou piorados desde ${dataBR(diaAnt)}<br><button class="link" id="btnSoNovos">${S.cfg.soNovos ? 'mostrar todos' : 'ver só estes'}</button>`) +
+          num(`${ic('ok')}${resolvidos.length}`, `resolvidos desde ${dataBR(diaAnt)}`)
+        : num('—', 'novos desde o dia anterior<br>(importe mais de um dia)') + num('—', 'resolvidos'));
+    if ($('btnSoNovos')) $('btnSoNovos').onclick = () => { S.cfg.soNovos = !S.cfg.soNovos; salvar(); render(); };
+    if (!alertasAnt && S.cfg.soNovos) S.cfg.soNovos = false;
+    const ab = $('abas').querySelector('[data-aba="resumo"]');
+    ab.innerHTML = 'Resumo' + (nc ? `<span class="cont" title="${nc} crítico(s)">${nc}</span>` : '');
 
-    // ação necessária
-    const id = 'alertas', lim = verTodos.has(id) ? alertas.length : 15;
-    $('alertas').innerHTML = alertas.length ? `<div class="alertas">${alertas.slice(0, lim).map(a => `<div class="al ${a.sev}"${attrSrv(a.srv)}>${ic(a.sev)}
+    // ação necessária: críticos primeiro; atenção só quando pedir (tela mais limpa)
+    const verAt = S.cfg.verAtencao || nc === 0;
+    let lst = alertas.filter(a => verAt || a.sev === 'crit');
+    if (S.cfg.soNovos) lst = lst.filter(a => a.mudou === 'novo' || a.mudou === 'piorou');
+    $('subAlertas').innerHTML = (S.cfg.soNovos ? `só novos ou piorados · ` : '') + 'produção primeiro' +
+      (nc && nw ? ` · <button class="link" id="btnVerAt">${verAt ? 'esconder os de atenção' : `mostrar também atenção (${nw})`}</button>` : '');
+    if ($('btnVerAt')) $('btnVerAt').onclick = () => { S.cfg.verAtencao = !S.cfg.verAtencao; salvar(); render(); };
+    const id = 'alertas', lim = verTodos.has(id) ? lst.length : 12;
+    $('alertas').innerHTML = lst.length ? `<div class="alertas">${lst.slice(0, lim).map(a => {
+        const aberto = abertos.has(a.k), n = a.extras ? a.extras.length : 0;
+        return `<div class="al ${a.sev}"${attrSrv(a.srv)}>${ic(a.sev)}
         <div class="onde">${esc(a.obj)} ${badge(a.amb)}${srvHtml(a.srv)}</div>
-        <div class="oque"><b>${esc(a.oque)}</b><small>${esc(a.det)}</small>${a.extras && a.extras.length ? `<ul class="extras">${a.extras.map(x =>
-          `<li title="${esc(x.acao)}">${ic(x.sev)}<span><b>${esc(x.oque)}</b> · ${esc(x.det)}</span></li>`).join('')}</ul>` : ''}</div>
-        <div class="acao">${esc(a.acao)}</div></div>`).join('')}${maisBtn(id, alertas.length, 15)}</div>`
-      : `<div class="vazio">${rec.length ? ic('ok') + ' Nenhum alerta para o filtro atual.' : 'Importe os e-mails para ver os alertas.'}</div>`;
+        <div class="oque"><b>${esc(a.oque)}</b>${TAG[a.mudou] || ''}<small>${esc(a.det)}</small></div>
+        <button class="link det-btn" data-abre="${esc(a.k)}">${aberto ? 'fechar ▴' : `detalhes${n ? ` <b>+${n}</b>` : ''} ▾`}</button>
+        ${aberto ? `<div class="abre">${n ? `<ul class="extras">${a.extras.map(x => `<li>${ic(x.sev)}<span><b>${esc(x.oque)}</b> · ${esc(x.det)}<br><i>${esc(x.acao)}</i></span></li>`).join('')}</ul>` : ''}
+          <div class="acao-txt"><b>O que fazer:</b> ${esc(a.acao)}</div></div>` : ''}</div>`; }).join('')}${maisBtn(id, lst.length, 12)}</div>`
+      : `<div class="vazio">${rec.length ? ic('ok') + (S.cfg.soNovos ? ' Nada novo ou piorado desde o dia anterior.' : ' Nenhum alerta para o filtro atual.') : 'Importe os e-mails para ver os alertas.'}</div>`;
+    $('alertas').querySelectorAll('[data-abre]').forEach(b => b.onclick = () => { const k = b.dataset.abre; abertos.has(k) ? abertos.delete(k) : abertos.add(k); render(); });
+    $('resolvidos').innerHTML = resolvidos.length ? `<details class="bloco"><summary>${ic('ok')} ${resolvidos.length} resolvido(s) desde ${dataBR(diaAnt)}</summary><div><table><tbody>${
+      resolvidos.map(a => `<tr${attrSrv(a.srv)}><td>${esc(a.obj)} ${badge(a.amb)}${srvHtml(a.srv)}</td><td><small>era:</small> ${esc(a.oque)}<br><small>${esc(a.det)}</small></td></tr>`).join('')}</tbody></table></div></details>` : '';
+
+    renderEvolucao(diaAtual, diaAnt);
 
     // discos
     lista($('lDiscos'), 'discos', vols.sort((a, b) => b.pct - a.pct).map(v => ({
       sev: v.pct >= 98 || v.free < 1 ? 'crit' : v.pct >= 95 ? 'warn' : 'ok', amb: v.amb, titulo: v.vol, srv: v.srv, frac: v.pct / 100,
-      valor: pctTxt(v.pct), extra: `${gbG(v.free)} livres de ${gbG(v.total)}`
+      valor: pctTxt(v.pct), extra: `${gbG(v.free)} livres de ${gbG(v.total)}<br>${deltaHtml(v, antVol.get(chaveVol(v.srv, v.vol)), 'pct', nf1.format, ' pp')}`
     })), 'Sem e-mail de volume importado.');
 
     // bancos
@@ -1089,7 +1281,8 @@ ORDER BY d.name;
       if (pequeno && sev !== 'ok') sev = 'pq';
       return { sev, amb: r.amb, titulo: r.db, srv: r.srv,
         frac: r.pct / 100, valor: pctTxt(r.pct),
-        extra: `${gb(r.free)} livres de ${gb(r.total)}` + (dias != null ? ` · ~${dias < 1 ? '<1' : nf.format(Math.floor(dias))} dias` : ''),
+        extra: `${gb(r.free)} livres de ${gb(r.total)}` + (dias != null ? ` · ~${dias < 1 ? '<1' : nf.format(Math.floor(dias))} dias` : '') +
+          `<br>${deltaHtml(r, antDb.get(chave(r.srv, r.db)), 'pct', nf1.format, ' pp')}`,
         dica: (pequeno ? 'Banco pequeno (< 1 GB): ocupação alta é esperada, o autogrowth cresce o arquivo. ' : '') + (t ? `Cresce ${gb(t.v)}/dia (${t.fonte})` : 'Sem crescimento conhecido para prever') };
     }), 'Sem e-mail de ocupação de bancos importado.');
 
@@ -1153,6 +1346,83 @@ ORDER BY d.name;
 
     renderImportados();
     document.querySelectorAll('[data-mais]').forEach(b => b.onclick = () => { verTodos.add(b.dataset.mais); render(); });
+    mostrarAba();
+  }
+
+  // ------------------------------------------------------------------ evolução entre dias (gráficos de linha simples)
+  const CORES = ['var(--s1)', 'var(--s2)', 'var(--s3)', 'var(--s4)', 'var(--s5)'];
+  const nomeVol = v => { const p = String(v || '').split('\\').filter(Boolean); return p.length > 1 ? `${p[0]}…\\${p[p.length - 1]}` : (p[0] || v); };
+  function grafico(el, series, linhaDica, vazio) {
+    const dias = [...new Set(series.flatMap(s => s.pts.map(p => p.d)))].sort();
+    if (!series.length || dias.length < 2) { el.innerHTML = `<div class="vazio">${vazio}</div>`; return; }
+    const W = 560, H = 230, ml = 40, mr = 14, mt = 10, mb = 24, iw = W - ml - mr, ih = H - mt - mb;
+    const vals = series.flatMap(s => s.pts.map(p => p.pct));
+    let lo = Math.floor((Math.min(...vals) - 2) / 5) * 5; lo = Math.max(0, Math.min(lo, 90));
+    const hi = 100, passo = hi - lo > 40 ? 20 : hi - lo > 20 ? 10 : 5;
+    const x = i => ml + i * iw / (dias.length - 1), y = v => mt + (hi - Math.max(lo, Math.min(hi, v))) * ih / (hi - lo);
+    let svg = '';
+    for (let v = lo; v <= hi; v += passo) svg += `<line x1="${ml}" x2="${W - mr}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)"/><text x="${ml - 6}" y="${y(v) + 4}" text-anchor="end" font-size="11" fill="var(--ink-2)">${v}%</text>`;
+    if (lo < 95) svg += `<line x1="${ml}" x2="${W - mr}" y1="${y(95)}" y2="${y(95)}" stroke="var(--ink-2)" stroke-dasharray="4 4" opacity=".6"/><text x="${ml + 4}" y="${y(95) - 4}" font-size="10" fill="var(--ink-2)">95% (atenção)</text>`;
+    const cada = Math.ceil(dias.length / 8);
+    dias.forEach((d, i) => { if (i % cada === 0 || i === dias.length - 1) svg += `<text x="${x(i)}" y="${H - 6}" text-anchor="middle" font-size="11" fill="var(--ink-2)">${diaCurto(d)}</text>`; });
+    series.forEach((s, si) => {
+      const pts = s.pts.map(p => [x(dias.indexOf(p.d)), y(p.pct)]);
+      svg += `<polyline fill="none" stroke="${CORES[si]}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" points="${pts.map(p => p.join(',')).join(' ')}"/>`;
+      pts.forEach(p => { svg += `<circle cx="${p[0]}" cy="${p[1]}" r="4" fill="${CORES[si]}" stroke="var(--surface)" stroke-width="2"/>`; });
+    });
+    svg += `<line class="mira" x1="0" x2="0" y1="${mt}" y2="${H - mb}" stroke="var(--ink-2)" style="display:none"/><rect class="alvo" x="${ml - 10}" y="${mt}" width="${iw + 20}" height="${ih}" fill="transparent"/>`;
+    el.innerHTML = `<div class="grafico"><div class="leg">${series.map((s, si) =>
+        `<span${attrSrv(s.srv)} title="${esc(s.titulo)} — clique para ver só este servidor"><i style="background:${CORES[si]}"></i><b>${esc(s.nome)}</b> ${esc(curto(s.srv).toUpperCase())} · ${pctTxt(s.pts[s.pts.length - 1].pct)}</span>`).join('')}</div>
+      <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Evolução da ocupação por dia">${svg}</svg><div class="dica"></div>
+      <div class="nota-g">Passe o mouse para ver os valores de cada dia · clique no nome para ver só o servidor</div></div>`;
+    const sv = el.querySelector('svg'), dica = el.querySelector('.dica'), mira = sv.querySelector('.mira'), alvo = sv.querySelector('.alvo');
+    alvo.onmousemove = e => {
+      const r = sv.getBoundingClientRect(), px = (e.clientX - r.left) * W / r.width;
+      const i = Math.max(0, Math.min(dias.length - 1, Math.round((px - ml) / (iw / (dias.length - 1)))));
+      mira.setAttribute('x1', x(i)); mira.setAttribute('x2', x(i)); mira.style.display = '';
+      dica.innerHTML = `<b>${dataBR(dias[i])}</b>` + series.map((s, si) => ({ s, si, p: s.pts.find(p => p.d === dias[i]) })).filter(o => o.p).sort((a, b) => b.p.pct - a.p.pct)
+        .map(o => `<div><span><i style="background:${CORES[o.si]}"></i>${esc(o.s.nome)}</span><b>${pctTxt(o.p.pct)}</b></div><div class="msg" style="justify-content:flex-end">${linhaDica(o.p)}</div>`).join('');
+      dica.style.display = 'block';
+      const caixa = el.querySelector('.grafico').getBoundingClientRect(), px2 = x(i) * r.width / W, gx = r.left - caixa.left;
+      dica.style.left = (px2 > r.width / 2 ? gx + px2 - dica.offsetWidth - 14 : gx + px2 + 14) + 'px';
+      dica.style.top = (r.top - caixa.top + 8) + 'px';
+    };
+    alvo.onmouseleave = () => { dica.style.display = 'none'; mira.style.display = 'none'; };
+  }
+  // ponto de cada objeto no dia (o mais recente até o dia)
+  const pontoAte = (pts, d) => { let r = null; pts.forEach(p => { if (p.d <= d) r = p; }); return r; };
+  function seriesEvo(fonte, diaAtual, minTotal) {
+    const ini = fmtData(new Date(diaUTC(diaAtual) - 13 * 864e5 + 12 * 36e5));   // últimos 14 dias
+    return Object.values(fonte)
+      .filter(e => (!S.cfg.amb || e.amb === S.cfg.amb) && (!S.cfg.empresa || e.empresa === S.cfg.empresa) && casa(e.srv, e.nome))
+      .map(e => ({ e, pts: e.pts.filter(p => p.d >= ini && p.d <= diaAtual) }))
+      .filter(o => o.pts.length && !(minTotal && o.pts[o.pts.length - 1].total < minTotal));
+  }
+  function renderEvolucao(diaAtual, diaAnt) {
+    const modo = S.cfg.evoModo || 'subiram';
+    $('evoModo').innerHTML = `<span>Mostrar</span><div class="seg"><button data-m="subiram" class="${modo === 'subiram' ? 'on' : ''}">os 5 que mais subiram</button><button data-m="cheios" class="${modo === 'cheios' ? 'on' : ''}">os 5 mais cheios</button></div>
+      <span>nos últimos 14 dias${S.cfg.srv ? ' · só o servidor selecionado' : ''}</span>`;
+    $('evoModo').querySelectorAll('[data-m]').forEach(b => b.onclick = () => { S.cfg.evoModo = b.dataset.m; salvar(); render(); });
+    const ultimo = o => o.pts[o.pts.length - 1].pct, subiu = o => ultimo(o) - o.pts[0].pct;
+    const top = l => (modo === 'subiram' && l.some(o => subiu(o) >= 0.05) ? l.filter(o => subiu(o) >= 0.05) : l).sort((a, b) => modo === 'subiram' ? (subiu(b) - subiu(a)) || (ultimo(b) - ultimo(a)) : (ultimo(b) - ultimo(a))).slice(0, 5);
+    const sDb = top(seriesEvo(S.evo.db, diaAtual, PEQUENO)).map(o => ({ srv: o.e.srv, nome: o.e.nome, titulo: `${o.e.nome} · ${o.e.srv}`, pts: o.pts }));
+    const sVol = top(seriesEvo(S.evo.vol, diaAtual)).map(o => ({ srv: o.e.srv, nome: nomeVol(o.e.nome), titulo: `${o.e.nome} · ${o.e.srv}`, pts: o.pts }));
+    const vazio = `Ainda há só um dia com esse e-mail. Importe os e-mails de outro dia para ver a evolução.`;
+    grafico($('gBancos'), sDb, p => `usado ${gb(p.used)} de ${gb(p.total)} · livre ${gb(p.free)}`, vazio);
+    grafico($('gDiscos'), sVol, p => `livre ${gbG(p.free)} de ${gbG(p.total)}`, vazio);
+
+    // o que mais mudou entre o dia anterior e o atual
+    $('subMudou').textContent = diaAnt ? `de ${dataBR(diaAnt)} para ${dataBR(diaAtual)}` : '';
+    const mudou = (fonte, minTotal) => seriesEvo(fonte, diaAtual, minTotal).map(o => {
+      const a = pontoAte(o.e.pts, diaAnt || ''), b = pontoAte(o.e.pts, diaAtual);
+      return a && b && a.d !== b.d ? { e: o.e, a, b, dp: b.pct - a.pct } : null;
+    }).filter(x => x && Math.abs(x.dp) >= 0.05).sort((x, y) => y.dp - x.dp);
+    const tab = (lst, tit, nome, extra) => lst.length ? `<table><thead><tr><th>${tit}</th><th class="n">${diaCurto(diaAnt)}</th><th class="n">${diaCurto(diaAtual)}</th><th class="n">Variação</th><th class="n">${extra.t}</th></tr></thead><tbody>${
+        lst.slice(0, 8).map(x => `<tr${attrSrv(x.e.srv)}><td>${esc(nome(x.e))} ${badge(x.e.amb)}${srvHtml(x.e.srv)}</td><td class="n">${pctTxt(x.a.pct)}</td><td class="n"><b>${pctTxt(x.b.pct)}</b></td>
+          <td class="n">${x.dp > 0 ? '▲ +' : '▼ −'}${nf1.format(Math.abs(x.dp))} pp</td><td class="n">${extra.v(x)}</td></tr>`).join('')}</tbody></table>`
+      : `<div class="vazio">${diaAnt ? 'Nenhuma mudança entre os dois dias.' : 'Importe os e-mails de outro dia para comparar.'}</div>`;
+    $('mDiscos').innerHTML = tab(mudou(S.evo.vol), 'Disco', e => e.nome, { t: 'Livre (variação)', v: x => `${gbG(x.b.free)}<br><small>${x.b.free - x.a.free > 0 ? '+' : '−'}${gbG(Math.abs(x.b.free - x.a.free))}</small>` });
+    $('mBancos').innerHTML = tab(mudou(S.evo.db, PEQUENO), 'Banco', e => e.nome, { t: 'Usado (variação)', v: x => `${gb(x.b.used)}<br><small>${x.b.used - x.a.used > 0 ? '+' : '−'}${gb(Math.abs(x.b.used - x.a.used))}</small>` });
   }
 
   function renderImportados() {
@@ -1164,7 +1434,7 @@ ORDER BY d.name;
           <td><button class="link" data-rem="${esc(k)}">remover</button></td></tr>`; }).join('') + '</tbody></table>'
       : '<div class="vazio">Nenhum e-mail importado.</div>';
     $('tRecebidos').querySelectorAll('[data-rem]').forEach(b => b.onclick = () => {
-      const k = b.dataset.rem; delete S.recebidos[k]; delete S.snap[k]; delete S.cresc[k]; S.arquivos = {}; salvar(); render();
+      const k = b.dataset.rem; delete S.recebidos[k]; delete S.snap[k]; delete S.snapDias[k]; delete S.cresc[k]; S.arquivos = {}; salvar(); render();
     });
     const outros = Object.entries(S.outros).sort((a, b) => b[1].data.localeCompare(a[1].data));
     $('secOutros').innerHTML = outros.length ? `<h2>Formatos ainda sem regra <small>guardados para consulta</small></h2><table><thead><tr><th class="n">Data</th><th>Assunto</th><th>Colunas</th><th class="n">Linhas</th></tr></thead><tbody>` +
@@ -1192,7 +1462,9 @@ ORDER BY d.name;
   $('btnCopiar').onclick = copiarScript;
   $('btnBaixarSql').onclick = baixarScript;
   $('btnImpRes').onclick = importarResultado;
-  $('btnAbrirImport').onclick =() => { $('painelImport').open = true; $('painelImport').scrollIntoView({ behavior: 'smooth' }); };
+  $('abas').querySelectorAll('button').forEach(b => b.onclick = () => irAba(b.dataset.aba));
+  // avisos de importação aparecem no topo, em qualquer aba
+  new MutationObserver(desenharAviso).observe($('msgImport'), { childList: true, characterData: true, subtree: true });
   $('fileIn').onchange = e => { importarArquivos(e.target.files); e.target.value = ''; };
   $('dirIn').onchange = e => { importarArquivos(e.target.files, true); e.target.value = ''; };
   $('btnPasta').onclick = $('btnPasta2').onclick = () => lerPasta(false);
@@ -1228,6 +1500,12 @@ ORDER BY d.name;
       importarBlocos(blocos, hoje());
     }
   }
+  // dados salvos por versões anteriores do painel: monta o histórico por dia a partir do que existe
+  S.snapDias = S.snapDias || {}; S.evo = S.evo || { db: {}, vol: {} }; S.evo.db = S.evo.db || {}; S.evo.vol = S.evo.vol || {};
+  Object.entries(S.snap).forEach(([k, g]) => {
+    if (!S.snapDias[k]) { registrarDia(k, g.data, g.rows); registrarEvo(g.tipo, g.rows, g.data, g); }
+  });
+  $('msgImport').textContent = '';
   render();
 })();
 </script>
