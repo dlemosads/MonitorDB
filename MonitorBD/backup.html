@@ -235,6 +235,7 @@ i.ok { height: 6px; background: var(--good); } i.atraso { height: 11px; backgrou
     <input type="search" id="fBusca" placeholder="Buscar servidor, job ou banco" style="width:230px">
     <span style="flex:1"></span>
     <button class="btn pri" id="btnPasta" title="Relê a pasta dos e-mails (e as subpastas) e importa só os arquivos novos">⟳ Atualizar da pasta</button>
+    <button class="btn" id="btnProcurar" title="Escolher outra pasta de e-mails">📁 Procurar pasta</button>
   </div>
 
   <nav class="abas" id="abas">
@@ -667,11 +668,12 @@ i.ok { height: 6px; background: var(--good); } i.atraso { height: 11px; backgrou
       aviso(`Procurando e-mails em "${h.name}"…`);
       await importarArquivos(await arquivosDaPasta(h), true);
       mostrarPasta();
-    } catch (e) { if (e.name !== 'AbortError') { aviso('Não consegui abrir a pasta: ' + e.message + '. Use "escolher pasta" na aba Importar.'); irAba('importar'); } }
+    } catch (e) { if (e.name !== 'AbortError') { aviso(e.name === 'NotFoundError' ? 'A pasta guardada não foi encontrada (mudou de lugar ou de nome?). Clique em "Procurar pasta" e escolha o novo caminho.' : 'Não consegui abrir a pasta: ' + e.message + '. Clique em "Procurar pasta" para escolher de novo.'); } }
   }
   async function mostrarPasta() {
     const h = await pastaGuardada();
     $('nomePasta').innerHTML = h ? `Pasta: <b>${esc(h.name)}</b> · <button class="link" id="btnTrocaPasta">trocar pasta</button>` : '';
+    $('btnProcurar').title = h ? `Pasta atual: ${h.name}. Clique para escolher outra.` : 'Escolher a pasta dos e-mails';
     if ($('btnTrocaPasta')) $('btnTrocaPasta').onclick = () => lerPasta(true);
   }
   // arrastar uma pasta inteira para a tela
@@ -785,6 +787,7 @@ i.ok { height: 6px; background: var(--good); } i.atraso { height: 11px; backgrou
   $('fileIn').onchange = async e => { const l = [...e.target.files]; e.target.value = ''; importarArquivos(l); };
   $('dirIn').onchange = async e => { const l = [...e.target.files]; e.target.value = ''; importarArquivos(l, true); };
   $('btnPasta').onclick = $('btnPasta2').onclick = () => lerPasta(false);
+  $('btnProcurar').onclick = () => lerPasta(true);
   addEventListener('dragover', e => e.preventDefault());
   addEventListener('drop', async e => {
     e.preventDefault(); const itens = [...e.dataTransfer.items], arqs = [...e.dataTransfer.files];

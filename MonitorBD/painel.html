@@ -39,6 +39,10 @@ button, input, textarea, select { font: inherit; color: inherit; }
 .link { background: none; border: 0; padding: 0; color: var(--bar); cursor: pointer; font-size: 12px; }
 .faixa { border: 1px solid var(--border); border-left: 4px solid var(--bar); background: var(--surface); border-radius: 8px; padding: 10px 14px; margin: 14px 0 0; font-size: 13px; }
 
+/* menu entre as páginas */
+.paginas { display: flex; gap: 6px; margin-top: 12px; }
+.paginas a { padding: 6px 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--ink-2); text-decoration: none; font-size: 14px; }
+.paginas a:hover { color: var(--ink); background: var(--hover); } .paginas a.on { background: var(--bar); border-color: transparent; color: #fff; font-weight: 600; }
 /* abas: uma coisa de cada vez na tela */
 .abas { display: flex; flex-wrap: wrap; gap: 2px; margin-top: 16px; border-bottom: 1px solid var(--border); }
 .abas button { border: 0; background: none; padding: 8px 14px; cursor: pointer; color: var(--ink-2); font-size: 14px; white-space: nowrap; border-bottom: 2px solid transparent; margin-bottom: -1px; }
@@ -203,6 +207,7 @@ textarea { width: 100%; height: 120px; border: 1px solid var(--border); border-r
       <div class="seg" id="fTema"><button data-v="auto" title="Segue o tema do Windows">Automático</button><button data-v="claro">☀ Claro</button><button data-v="escuro">☾ Escuro</button></div>
     </div>
   </div>
+  <nav class="paginas"><a href="painel.html" class="on" aria-current="page">Espaço e alertas</a><a href="backup.html">Falhas de backup</a></nav>
   <div id="faixa"></div>
 
   <div class="filtros">
@@ -583,15 +588,16 @@ textarea { width: 100%; height: 120px; border: 1px solid var(--border); border-r
     return res;
   }
   function importarBlocos(lista, dataPadrao) {
-    const tot = {}; let lidos = 0, vazios = 0;
+    const tot = {}; let lidos = 0, vazios = 0, veeam = 0;
     lista.forEach(b => {
+      if (/^\s*\[(failed|warning|success)\]/i.test(b.assunto || '') || /Veeam Backup & Replication/i.test(b.corpo || '')) { veeam++; return; }   // vai na página backup.html
       const r = processarEmail(b, dataPadrao);
       if (!Object.keys(r).length) { vazios++; return; }
       lidos++; Object.entries(r).forEach(([t, n]) => tot[t] = (tot[t] || 0) + n);
     });
     salvar(); render();
     const partes = Object.entries(tot).map(([t, n]) => `${TIPOS[t]}: ${nf.format(n)}`);
-    return `${lidos} e-mail(s) importado(s)` + (partes.length ? ` — ${partes.join(' · ')}` : '') + (vazios ? ` · ${vazios} sem tabela reconhecida` : '') + '.';
+    return `${lidos} e-mail(s) importado(s)` + (partes.length ? ` — ${partes.join(' · ')}` : '') + (vazios ? ` · ${vazios} sem tabela reconhecida` : '') + (veeam ? ` · ${veeam} de backup (Veeam): importe na página Falhas de backup` : '') + '.';
   }
 
   // texto colado ou .txt: e-mails do Outlook (com "De:/Enviado em:") ou um e-mail só (1ª linha = [assunto])
@@ -615,6 +621,7 @@ textarea { width: 100%; height: 120px; border: 1px solid var(--border); border-r
       const t = l.trim();
       if (RE_DE.test(t) && linhas.slice(i + 1, i + 6).some(x => RE_ENVIO.test(x.trim()))) { atual = { cab: [t], corpo: [] }; blocos.push(atual); return; }
       if (!atual) return;
+      if (!atual.corpo.length && /^-{20,}$/.test(t)) return;                   // linha separadora do .txt exportado
       if (!atual.corpo.length && RE_CAB.test(t)) atual.cab.push(t); else atual.corpo.push(l);
     });
     const campo = (b, re) => { const l = b.cab.find(x => re.test(x)); return l ? l.slice(l.indexOf(':') + 1).trim() : ''; };
