@@ -29,6 +29,9 @@ Outros formatos ficam guardados em "Formatos ainda sem regra".
 ## Abas e dias
 A tela é dividida em abas: **Resumo** (o que precisa de ação), **Discos e bancos** (com "O que mais mudou" entre os dias),
 **Crescimento**, **Log, autogrowth e backup** e **Importar**.
+No Resumo, cada linha mostra: barra de ocupação do **banco**, **autogrowth** (verde = sim, vermelho = não, laranja = sem informação),
+barra do **disco**, o botão **fonte** (de quais e-mails ou consultas vieram os números) e o botão **detalhe** (problemas e o que fazer).
+Os e-mails não dizem em qual disco cada banco está: até rodar o Script de autogrowth do servidor, a barra mostra o disco mais cheio dele.
 Ao clicar num servidor, aparecem os **gráficos de evolução** dele (bancos e discos) logo abaixo da barra do servidor.
 Se o dia anterior tiver menos e-mails importados, a comparação é parcial: só é marcado NOVO o que veio de um relatório que existia nos dois dias.
 

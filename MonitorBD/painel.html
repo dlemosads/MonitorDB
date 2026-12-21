@@ -78,7 +78,28 @@ section[data-aba] { display: none; } section[data-aba].on { display: block; }
 
 /* linha de alerta: compacta, com "detalhes" para abrir */
 .al .det-btn { white-space: nowrap; }
-.al .abre { grid-column: 3 / -1; font-size: 12px; color: var(--ink-2); }
+.alertas .al, .al-cab { display: grid; grid-template-columns: 22px minmax(210px, 1.35fr) minmax(130px, 1fr) 76px minmax(130px, 1fr) 72px 84px; gap: 16px; align-items: center; padding: 10px 14px; }
+.al-cab { font-size: 11px; font-weight: 600; color: var(--ink-2); border-bottom: 1px solid var(--grid); padding-top: 7px; padding-bottom: 7px; }
+.al-cab .c, .al .c { text-align: center; }
+.al .abre { grid-column: 2 / -1; font-size: 12px; color: var(--ink-2); cursor: auto; border-top: 1px dashed var(--grid); padding-top: 8px; min-width: 0; }
+.al .motivo { display: block; font-size: 12px; color: var(--ink-2); margin-top: 2px; }
+/* barra de ocupação (banco e disco) */
+.cel { min-width: 0; } .cel .p { font-weight: 650; font-size: 14px; font-variant-numeric: tabular-nums; text-align: center; line-height: 1.3; }
+.cel small { display: block; font-size: 11px; color: var(--ink-2); text-align: center; margin-top: 3px; overflow: hidden; text-overflow: ellipsis; }
+.medidor { height: 14px; background: var(--trilho); border-radius: 4px; overflow: hidden; }
+.medidor div { height: 100%; background: var(--bar); border-radius: 0 4px 4px 0; }
+.medidor.warn div { background: var(--warn); } .medidor.crit div { background: var(--crit); }
+/* autogrowth: sim / não / sem informação */
+.ag { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 6px; font-size: 16px; font-weight: 700; line-height: 1; color: #fff; }
+.ag.sim { background: var(--good); } .ag.nao { background: var(--crit); } .ag.info { background: #f18a59; color: #0b0b0b; }
+.al .c small { display: block; font-size: 11px; color: var(--ink-2); margin-top: 3px; line-height: 1.25; }
+.fonte-btn { border: 1px solid var(--border); border-radius: 6px; background: var(--page); padding: 4px 9px; font-size: 12px; cursor: pointer; white-space: nowrap; }
+.fonte-btn:hover, .fonte-btn.on { border-color: var(--bar); color: var(--bar); }
+/* "fonte": de qual e-mail veio a informação */
+.mail { border: 1px solid var(--border); border-radius: 8px; background: var(--page); padding: 9px 12px; margin-bottom: 8px; overflow-x: auto; }
+.mail .cab { display: flex; flex-wrap: wrap; gap: 2px 18px; margin-bottom: 6px; } .mail .cab b { color: var(--ink); font-weight: 600; word-break: break-all; }
+.mail table { width: auto; border: 0; background: none; border-radius: 0; font-size: 12px; color: var(--ink); } .mail th, .mail td { padding: 3px 18px 3px 0; }
+.mail tr:last-child td { border-bottom: 0; }
 .al .abre .acao-txt { margin-top: 6px; } .al .abre .acao-txt b { color: var(--ink); font-weight: 600; }
 
 /* filtros */
@@ -102,7 +123,7 @@ section[data-aba] { display: none; } section[data-aba].on { display: block; }
 
 /* alertas */
 .alertas { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
-.al { display: grid; grid-template-columns: 22px minmax(200px, 290px) 1fr auto; gap: 12px; padding: 9px 14px; border-bottom: 1px solid var(--grid); align-items: start; font-size: 13px; }
+.al { border-bottom: 1px solid var(--grid); font-size: 13px; }
 .al:last-child { border-bottom: 0; }
 .al.crit { box-shadow: inset 3px 0 0 var(--crit); }
 .al .onde { word-break: break-all; }
@@ -166,7 +187,9 @@ textarea { width: 100%; height: 120px; border: 1px solid var(--border); border-r
 .msg { font-size: 12px; color: var(--ink-2); }
 .nota { font-size: 12px; color: var(--ink-2); margin-top: 8px; }
 .drop { border: 2px dashed var(--border); border-radius: 10px; padding: 18px; text-align: center; color: var(--ink-2); font-size: 13px; }
-@media (max-width: 1000px) { .resumo { grid-template-columns: repeat(2, 1fr); } .dois { grid-template-columns: 1fr; } .al { grid-template-columns: 22px 1fr; } .al .oque, .al .acao, .al .abre, .al .det-btn { grid-column: 2; } }
+@media (max-width: 1000px) { .resumo { grid-template-columns: repeat(2, 1fr); } .dois { grid-template-columns: 1fr; } 
+  .al-cab { display: none; } .alertas .al { grid-template-columns: 22px 1fr 1fr; gap: 10px 14px; } .al .onde { grid-column: 2 / -1; }
+  .al [data-l]::before { content: attr(data-l); display: block; font-size: 11px; color: var(--ink-2); text-align: center; } .al > .ic { grid-row: 1 / span 4; align-self: start; } }
 </style>
 </head>
 <body>
@@ -1051,10 +1074,11 @@ ORDER BY d.name;
       A.push({ sev, amb, srv, obj, oque, det, acao, ordem: ordem == null ? 999 : ordem, k: k || 'db|' + chave(srv, obj), fonte });
     // fonte: de qual relatório veio o alerta (para só comparar dias quando o mesmo relatório existia nos dois)
     let fonte = 'volume';
-    const T = taxas(), volMax = {};
+    const T = taxas(), volMax = {}, idx = indiceResumo();
 
+    // sem filtro: buscar por um banco não pode esconder que o disco do servidor está cheio
+    linhasDe('volume').forEach(v => { volMax[curto(v.srv)] = Math.max(volMax[curto(v.srv)] || 0, v.pct || 0); });
     fotos('volume').forEach(v => {
-      volMax[curto(v.srv)] = Math.max(volMax[curto(v.srv)] || 0, v.pct || 0);
       const crit = v.pct >= 98 || (v.free != null && v.free < 1);
       if (crit || v.pct >= 95)
         add(crit ? 'crit' : 'warn', v.amb, v.srv, `Disco ${v.vol}`, `Disco ${pctTxt(v.pct)} usado`, `${gbG(v.free)} livres de ${gbG(v.total)}`,
@@ -1066,7 +1090,9 @@ ORDER BY d.name;
       let sev = r.pct >= 98 ? 'crit' : r.pct >= 95 ? 'warn' : null;
       const t = T[chave(r.srv, r.db)], dias = t && t.v > 0 && r.free != null ? r.free / t.v : null;
       if (dias != null) { if (dias <= 7) sev = 'crit'; else if (dias <= 30 && !sev) sev = 'warn'; }
-      const discoCheio = (volMax[curto(r.srv)] || 0) >= 95;
+      // se a consulta de autogrowth diz onde estão os arquivos, vale o disco do próprio banco; senão, qualquer disco do servidor
+      const meus = (idx.arqs.get(chave(r.srv, r.db)) || []).map(x => idx.vol.get(chaveVol(x.srv, x.vol)) || discoDaConsulta(x)).filter(v => v && v.pct != null);
+      const discoCheio = (meus.length ? Math.max(...meus.map(v => v.pct)) : volMax[curto(r.srv)] || 0) >= 95;
       if (sev === 'warn' && discoCheio) sev = 'crit';
       // banco pequeno (< 1 GB): ocupação alta é normal, o autogrowth cresce o arquivo.
       // Só vira alerta (atenção) se o disco do servidor também estiver cheio.
@@ -1075,7 +1101,7 @@ ORDER BY d.name;
       if (!sev) return;
       add(sev, r.amb, r.srv, r.db, `Banco ${pctTxt(r.pct)} ocupado`,
         `livre ${gb(r.free)} de ${gb(r.total)}` + (pequeno ? ' (banco pequeno)' : '') + (dias != null ? ` · espaço interno acaba em ~${dias < 1 ? '<1' : nf.format(Math.floor(dias))} dia(s) (cresce ${gb(t.v)}/dia)` : '') +
-          (discoCheio ? ' · servidor com disco ≥ 95% usado' : ''),
+          (discoCheio ? (meus.length ? ' · disco do banco ≥ 95% usado' : ' · servidor com disco ≥ 95% usado') : ''),
         discoCheio ? 'O autogrowth pode falhar por falta de disco: liberar ou expandir o disco antes.' : 'Confirmar autogrowth e espaço em disco; expandir o arquivo se necessário.',
         (100 - r.pct) + (pequeno ? 50 : 0));
     });
@@ -1205,6 +1231,83 @@ ORDER BY d.name;
     return `<span class="delta ${d > 0 ? 'sobe' : ''}">${d > 0 ? '▲' : '▼'} <b>${d > 0 ? '+' : '−'}${fmt(Math.abs(d))}${unidade || ''}</b> desde ${diaCurto(anterior.data)}</span>`;
   }
 
+  // ------------------------------------------------------------------ linhas do Resumo: banco | autogrowth | disco | fonte
+  // sem o filtro de busca: a linha do banco precisa enxergar o disco mesmo quando se busca pelo nome do banco
+  const linhasDe = tipo => Object.entries(S.snap).filter(([, g]) => g.tipo === tipo).flatMap(([k, g]) => {
+    const x = linhasDoDia(k, g); return x ? x.rows.map(r => ({ ...r, data: x.d })) : [];
+  }).sort((a, b) => a.data.localeCompare(b.data));                        // o mais recente por último (é o que fica nos mapas)
+  function indiceResumo() {
+    const junta = (l, f) => { const m = new Map(); l.forEach(r => { const k = f(r); if (!m.has(k)) m.set(k, []); m.get(k).push(r); }); return m; };
+    return {
+      ocup: new Map(linhasDe('dbOcup').map(r => [chave(r.srv, r.db), r])),
+      vol: new Map(linhasDe('volume').map(r => [chaveVol(r.srv, r.vol), r])),
+      arqs: junta(linhasDe('coletaAg'), r => chave(r.srv, r.db)),
+      arqsVol: junta(linhasDe('coletaAg'), r => chaveVol(r.srv, r.vol)),
+      emPct: junta(linhasDe('autogrowthPct').filter(r => /^enable/i.test(r.status || '')), r => chave(r.srv, r.db))
+    };
+  }
+  const celVazia = (l, txt, dica) => `<div class="cel" data-l="${l}" title="${esc(dica || '')}"><div class="p">—</div><small>${esc(txt)}</small></div>`;
+  const celBarra = (l, pct, nivel, txt, dica) => `<div class="cel" data-l="${l}" title="${esc(dica || txt)}"><div class="p">${pctTxt(pct)}</div>
+    <div class="medidor ${nivel}"><div style="width:${Math.max(0, Math.min(100, pct)).toFixed(1)}%"></div></div><small>${esc(txt)}</small></div>`;
+  const celAuto = (est, txt, dica) => `<div class="c" data-l="Autogrowth" title="${esc(dica)}"><span class="ag ${est}" role="img" aria-label="${esc(dica)}">${{ sim: '✓', nao: '✕', info: '–' }[est]}</span><small>${esc(txt)}</small></div>`;
+  const nivelDisco = v => v.pct >= 98 || (v.free != null && v.free < 1) ? 'crit' : v.pct >= 95 ? 'warn' : '';
+  function celulasResumo(a, idx, T) {
+    if (a.k.startsWith('vol|')) {                                          // linha de disco
+      const arqs = idx.arqsVol.get(a.k) || [], v = idx.vol.get(a.k) || discoDaConsulta(arqs[0]), bancos = [...new Set(arqs.map(r => r.db))];
+      return { vol: a.k,
+        banco: bancos.length ? celVazia('Banco', bancos.slice(0, 2).join(', ') + (bancos.length > 2 ? ` +${bancos.length - 2}` : ''), 'Bancos com arquivo neste disco: ' + bancos.join(', ')) : celVazia('Banco', 'alerta de disco', 'Rode o Script de autogrowth deste servidor para ver quais bancos usam este disco'),
+        auto: '<div class="c" data-l="Autogrowth" title="Autogrowth é por banco">—</div>',
+        disco: v ? celBarra('Disco', v.pct, nivelDisco(v), `${gbG(v.free)} livres de ${gbG(v.total)}`) : celVazia('Disco', 'sem e-mail') };
+    }
+    const k = a.k.slice(3), o = idx.ocup.get(k), arqs = idx.arqs.get(k) || [], t = T[k];
+    // banco
+    const dias = o && t && t.v > 0 && o.free != null ? o.free / t.v : null, peq = o && o.total != null && o.total < PEQUENO;
+    const banco = o && o.pct != null
+      ? celBarra('Banco', o.pct, peq ? '' : o.pct >= 98 ? 'crit' : o.pct >= 95 ? 'warn' : '', `${gb(o.free)} livres de ${gb(o.total)}` + (dias != null && dias <= 90 ? ` · acaba em ~${dias < 1 ? '<1' : nf.format(Math.floor(dias))} dia(s)` : ''))
+      : celVazia('Banco', 'sem e-mail de ocupação');
+    // autogrowth
+    const off = arqs.filter(r => r.cTipo === 'DESLIGADO'), pct = arqs.some(r => r.cTipo === 'PERCENT');
+    const auto = off.length ? celAuto('nao', off.length === arqs.length ? 'não' : `não em ${off.length} de ${arqs.length}`, `Autogrowth desligado em ${off.length} de ${arqs.length} arquivo(s): ${off.map(r => r.arquivo).join(', ')}`)
+      : arqs.length ? celAuto('sim', pct ? 'sim, em %' : 'sim', `Autogrowth ligado nos ${arqs.length} arquivo(s)` + (pct ? ' (há arquivo crescendo em %)' : ''))
+      : idx.emPct.has(k) ? celAuto('sim', 'sim, em %', 'Autogrowth ligado em %, segundo o e-mail [database]-[autogrowth]')
+      : celAuto('info', 'sem info', 'Sem informação: clique na linha e rode o Script de autogrowth deste servidor');
+    // disco: o do próprio banco quando a consulta diz onde estão os arquivos; senão, o mais cheio do servidor
+    const maisCheio = l => l.filter(v => v && v.pct != null).sort((x, y) => y.pct - x.pct || (x.free || 0) - (y.free || 0))[0];
+    const proprio = maisCheio(arqs.map(r => idx.vol.get(chaveVol(r.srv, r.vol)) || discoDaConsulta(r)));
+    const v = proprio || maisCheio([...idx.vol.values()].filter(x => curto(x.srv) === curto(a.srv)));
+    const disco = !v ? celVazia('Disco', 'sem e-mail de disco')
+      : celBarra('Disco', v.pct, nivelDisco(v), proprio ? `${nomeVol(v.vol)} · ${gbG(v.free)} livres` : `${nomeVol(v.vol)} · mais cheio do servidor`,
+        `${v.vol} — ${gbG(v.free)} livres de ${gbG(v.total)}. ` + (proprio ? 'Disco mais cheio entre os que guardam arquivos deste banco.' : 'Disco mais cheio do servidor: os e-mails não dizem em qual disco o banco está. Rode o Script de autogrowth para saber.'));
+    return { banco, auto, disco, vol: v ? chaveVol(v.srv, v.vol) : null };
+  }
+  const discoDaConsulta = r => r && r.dTot > 0 && r.dLivre != null ? { srv: r.srv, vol: r.vol, pct: (1 - r.dLivre / r.dTot) * 100, free: r.dLivre / 1024, total: r.dTot / 1024 } : null;
+  // "fonte": os relatórios de onde saiu cada informação da linha, com as colunas do e-mail
+  const COLS_FONTE = {
+    dbOcup: [['TOTAL(MB)', 'total'], ['USED(MB)', 'used'], ['FREE(MB)', 'free'], ['USED(%)', 'pct']],
+    volume: [['VOLUME', 'vol'], ['TOTAL (GB)', 'total'], ['FREE (GB)', 'free'], ['PCT', 'pct']],
+    logSpace: [['TOTAL', 'total'], ['USED', 'used'], ['FREE', 'free'], ['PCT(%)', 'pct']],
+    logThreshold: [['SIZE(MB)', 'total'], ['USED(MB)', 'used'], ['USED(%)', 'pct']],
+    dbGrowth: [['TOTAL(MB)', 'total'], ['GROWTH(MB)', 'cresc'], ['GROWTH(%)', 'pct']],
+    tbGrowth: [['SCHEMA', 'schema'], ['TABLE.NAME', 'tabela'], ['ROWS(GROWTH)', 'linhas'], ['RESERVED(GROWTH.MB)', 'mb']],
+    autogrowth: [['LOGICAL.NAME', 'arquivo'], ['SEGMENT.NAME', 'seg']],
+    autogrowthPct: [['LOGICAL.FILENAME', 'arquivo'], ['AUTOGROWTH(%)', 'status']],
+    coletaAg: [['arquivo', 'arquivo'], ['tipo', 'tipoArq'], ['volume', 'vol'], ['tamanho_mb', 'tam'], ['crescimento', 'cTipo'], ['valor', 'cVal'], ['limite_mb', 'limite'], ['disco_livre_mb', 'dLivre']],
+    coletaExtra: [['estado', 'estado'], ['recovery', 'recovery'], ['log_reuse_wait', 'reuse'], ['ag', 'agPapel'], ['ultimo_full', 'full'], ['ultimo_log', 'log']]
+  };
+  function fontesHtml(a, volK) {
+    const ehVol = a.k.startsWith('vol|'), k = a.k.slice(3), blocos = [];
+    const serve = (tipo, r) => tipo === 'volume' ? chaveVol(r.srv, r.vol) === volK : ehVol ? tipo === 'coletaAg' && chaveVol(r.srv, r.vol) === volK : r.db && chave(r.srv, r.db) === k;
+    const junta = (g, x) => { const rows = x && COLS_FONTE[g.tipo] ? x.rows.filter(r => serve(g.tipo, r)) : []; if (rows.length) blocos.push({ g, d: x.d, rows }); };
+    Object.entries(S.snap).forEach(([gk, g]) => junta(g, linhasDoDia(gk, g)));
+    Object.values(S.cresc).forEach(g => { const d = Object.keys(g.dias).filter(x => x <= diaVista).sort().pop(); junta(g, d ? { d, rows: g.dias[d] } : null); });
+    const val = v => v == null || v === '' ? '—' : typeof v === 'number' ? nf.format(v) : v;
+    return blocos.length ? blocos.map(({ g, d, rows }) => { const cols = COLS_FONTE[g.tipo], bd = ehVol && g.tipo === 'coletaAg';
+      return `<div class="mail"><div class="cab"><span>${/^coleta/.test(g.tipo) ? 'Consulta SQL' : 'Assunto'}: <b>${esc(g.assunto)}</b></span><span>Data: <b>${dataBR(d)}</b></span><span>${esc(TIPOS[g.tipo])}</span></div>
+        <table><thead><tr>${bd ? '<th>banco</th>' : ''}${cols.map(([t]) => `<th>${esc(t)}</th>`).join('')}</tr></thead><tbody>${rows.slice(0, 8).map(r =>
+          `<tr>${bd ? `<td>${esc(r.db)}</td>` : ''}${cols.map(([, c]) => `<td>${esc(val(r[c]))}</td>`).join('')}</tr>`).join('')}</tbody></table>${rows.length > 8 ? `<div class="msg">+${rows.length - 8} linha(s)</div>` : ''}</div>`; }).join('')
+      : '<div class="msg">Nenhum relatório encontrado para este item no dia escolhido.</div>';
+  }
+
   function render() {
     // dia em exibição e dia de comparação
     const dias = diasComDados();
@@ -1277,14 +1380,17 @@ ORDER BY d.name;
       (nc && nw ? ` · <button class="link" id="btnVerAt">${verAt ? 'esconder os de atenção' : `mostrar também atenção (${nw})`}</button>` : '');
     if ($('btnVerAt')) $('btnVerAt').onclick = () => { S.cfg.verAtencao = !S.cfg.verAtencao; salvar(); render(); };
     const id = 'alertas', lim = verTodos.has(id) ? lst.length : 12;
-    $('alertas').innerHTML = lst.length ? `<div class="alertas">${lst.slice(0, lim).map(a => {
-        const aberto = abertos.has(a.k), n = a.extras ? a.extras.length : 0;
+    const idx = indiceResumo();
+    $('alertas').innerHTML = lst.length ? `<div class="alertas"><div class="al-cab"><span></span><span>Servidor / banco ou disco</span><span class="c">Banco</span><span class="c">Autogrowth</span><span class="c">Disco</span><span class="c">E-mail</span><span></span></div>${lst.slice(0, lim).map(a => {
+        const kD = 'det|' + a.k, kF = 'fonte|' + a.k, det = abertos.has(kD), fon = abertos.has(kF), n = a.extras ? a.extras.length : 0;
+        const c = celulasResumo(a, idx, T);
         return `<div class="al ${a.sev}"${attrSrv(a.srv)}>${ic(a.sev)}
-        <div class="onde">${srvHtml(a.srv)}<span class="obj">${esc(a.obj)} ${badge(a.amb)}</span></div>
-        <div class="oque"><b>${esc(a.oque)}</b>${TAG[a.mudou] || ''}<small>${esc(a.det)}</small></div>
-        <button class="link det-btn" data-abre="${esc(a.k)}">${aberto ? 'fechar ▴' : `detalhes${n ? ` <b>+${n}</b>` : ''} ▾`}</button>
-        ${aberto ? `<div class="abre">${n ? `<ul class="extras">${a.extras.map(x => `<li>${ic(x.sev)}<span><b>${esc(x.oque)}</b> · ${esc(x.det)}<br><i>${esc(x.acao)}</i></span></li>`).join('')}</ul>` : ''}
-          <div class="acao-txt"><b>O que fazer:</b> ${esc(a.acao)}</div></div>` : ''}</div>`; }).join('')}${maisBtn(id, lst.length, 12)}</div>`
+        <div class="onde">${srvHtml(a.srv)}<span class="obj">${esc(a.obj)} ${badge(a.amb)}${TAG[a.mudou] || ''}</span>${/^(Banco|Disco) [\d.,]+% (ocupado|usado)$/.test(a.oque) ? '' : `<span class="motivo">${esc(a.oque)}</span>`}</div>
+        ${c.banco}${c.auto}${c.disco}
+        <div class="c"><button class="fonte-btn${fon ? ' on' : ''}" data-abre="${esc(kF)}" aria-expanded="${fon}" title="De qual e-mail ou consulta vieram estas informações">fonte ${fon ? '▴' : '▾'}</button></div>
+        <button class="link det-btn" data-abre="${esc(kD)}" aria-expanded="${det}">${det ? 'fechar ▴' : `detalhe${n ? ` <b>+${n}</b>` : ''} ▾`}</button>
+        ${fon ? `<div class="abre">${fontesHtml(a, c.vol)}</div>` : ''}
+        ${det ? `<div class="abre"><ul class="extras" style="border:0;margin:0;padding:0">${[a, ...(a.extras || [])].map(x => `<li>${ic(x.sev)}<span><b>${esc(x.oque)}</b> · ${esc(x.det)}<br>O que fazer: ${esc(x.acao)}</span></li>`).join('')}</ul></div>` : ''}</div>`; }).join('')}${maisBtn(id, lst.length, 12)}</div>`
       : `<div class="vazio">${rec.length ? ic('ok') + (S.cfg.soNovos ? ' Nada novo ou piorado desde o dia anterior.' : ' Nenhum alerta para o filtro atual.') : 'Importe os e-mails para ver os alertas.'}</div>`;
     $('alertas').querySelectorAll('[data-abre]').forEach(b => b.onclick = () => { const k = b.dataset.abre; abertos.has(k) ? abertos.delete(k) : abertos.add(k); render(); });
     $('resolvidos').innerHTML = resolvidos.length ? `<details class="bloco"><summary>${ic('ok')} ${resolvidos.length} resolvido(s) desde ${dataBR(diaAnt)}</summary><div><table><tbody>${
@@ -1476,7 +1582,7 @@ ORDER BY d.name;
   const limparSrv = () => { S.cfg.srv = ''; S.cfg.srvNome = ''; salvar(); render(); };
   document.addEventListener('click', e => {
     if (e.target.closest('#btnLimpaSrv')) { limparSrv(); return; }
-    if (e.target.closest('button, a, input, label, select, summary')) return;
+    if (e.target.closest('button, a, input, label, select, summary, .abre')) return;   // .abre: dá para selecionar e copiar o texto aberto
     const el = e.target.closest('[data-srv]'); if (!el) return;
     const k = curto(el.dataset.srv);
     if (S.cfg.srv === k) { limparSrv(); return; }
