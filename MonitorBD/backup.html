@@ -1,0 +1,804 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Falhas de backup SQL Server</title>
+<style>
+:root {
+  color-scheme: light;
+  --page: #f9f9f9; --surface: #fff; --ink: #191919; --ink-2: #666; --grid: #e7e7e7; --border: rgba(11,11,11,.10); --hover: rgba(11,11,11,.04);
+  --bar: #257de0; --trilho: #e7e7e7;
+  --crit: #dc3c3d; --warn: #fbb315; --good: #0aac23; --sem: #9c9c9c;
+  font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+/* tema: escolhido no seletor do topo (Automático segue o Windows) */
+:root[data-tema="escuro"] {
+  color-scheme: dark;
+  --page: #0b0b0b; --surface: #191919; --ink: #efefef; --ink-2: #9c9c9c; --grid: #303030; --border: rgba(255,255,255,.10); --hover: rgba(255,255,255,.05);
+  --bar: #338ced; --trilho: #303030;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-tema="claro"]) {
+  color-scheme: dark;
+  --page: #0b0b0b; --surface: #191919; --ink: #efefef; --ink-2: #9c9c9c; --grid: #303030; --border: rgba(255,255,255,.10); --hover: rgba(255,255,255,.05);
+  --bar: #338ced; --trilho: #303030;
+} }
+.topo { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.tema { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--ink-2); margin-top: 4px; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink); }
+.wrap { max-width: 1280px; margin: 0 auto; padding: 20px 24px 48px; }
+h1 { font-size: 20px; margin: 0 0 2px; }
+h2 { font-size: 15px; margin: 26px 0 8px; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+h2 small { font-weight: 400; color: var(--ink-2); font-size: 12px; }
+.meta { color: var(--ink-2); font-size: 13px; }
+button, input, textarea, select { font: inherit; color: inherit; }
+.btn { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 6px 12px; cursor: pointer; display: inline-block; }
+.btn:hover { background: var(--hover); }
+.btn.pri { background: var(--bar); color: #fff; border-color: transparent; }
+.link { background: none; border: 0; padding: 0; color: var(--bar); cursor: pointer; font-size: 12px; }
+.faixa { border: 1px solid var(--border); border-left: 4px solid var(--bar); background: var(--surface); border-radius: 8px; padding: 10px 14px; margin: 14px 0 0; font-size: 13px; }
+
+/* menu entre as páginas */
+.paginas { display: flex; gap: 6px; margin-top: 12px; }
+.paginas a { padding: 6px 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--ink-2); text-decoration: none; font-size: 14px; }
+.paginas a:hover { color: var(--ink); background: var(--hover); } .paginas a.on { background: var(--bar); border-color: transparent; color: #fff; font-weight: 600; }
+/* abas: uma coisa de cada vez na tela */
+.abas { display: flex; flex-wrap: wrap; gap: 2px; margin-top: 16px; border-bottom: 1px solid var(--border); }
+.abas button { border: 0; background: none; padding: 8px 14px; cursor: pointer; color: var(--ink-2); font-size: 14px; white-space: nowrap; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.abas button:hover { color: var(--ink); }
+.abas button.on { color: var(--ink); font-weight: 600; border-bottom-color: var(--bar); }
+.abas .cont { display: inline-block; min-width: 18px; padding: 0 5px; margin-left: 5px; border-radius: 9px; font-size: 11px; font-weight: 700; background: var(--crit); color: #fff; }
+section[data-aba] { display: none; } section[data-aba].on { display: block; }
+
+/* dias */
+.dias { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 10px; font-size: 13px; color: var(--ink-2); }
+.dias .seg button { font-variant-numeric: tabular-nums; }
+.dias b { color: var(--ink); font-weight: 600; }
+
+/* comparação entre dias */
+.tag { display: inline-block; font-size: 10px; font-weight: 700; letter-spacing: .03em; padding: 1px 6px; border-radius: 4px; vertical-align: 1px; margin-left: 4px; }
+.tag.novo { background: var(--bar); color: #fff; }
+.tag.piorou { background: var(--crit); color: #fff; }
+.tag.melhorou { border: 1px solid var(--good); color: var(--ink); }
+.delta { font-size: 11px; color: var(--ink-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.delta.sobe b { color: var(--ink); }
+
+/* gráficos */
+.grafico { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px 6px; position: relative; }
+.grafico svg { display: block; width: 100%; height: auto; overflow: visible; }
+.grafico .leg { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--ink-2); margin-bottom: 6px; }
+.grafico .leg span { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.grafico .leg i { width: 12px; height: 3px; border-radius: 2px; display: inline-block; }
+.grafico .leg b { color: var(--ink); font-weight: 600; }
+.grafico .dica { position: absolute; pointer-events: none; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font-size: 12px;
+  box-shadow: 0 4px 14px rgba(0,0,0,.12); min-width: 190px; display: none; z-index: 2; }
+.grafico .dica div { display: flex; justify-content: space-between; gap: 12px; align-items: center; }
+.grafico .dica i { width: 10px; height: 3px; border-radius: 2px; display: inline-block; margin-right: 6px; }
+.grafico .nota-g { font-size: 11px; color: var(--ink-2); margin-top: 4px; }
+:root { --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s5: #ee7fac; }
+:root[data-tema="escuro"] { --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b; }
+@media (prefers-color-scheme: dark) { :root:not([data-tema="claro"]) { --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b; } }
+
+/* linha de alerta: compacta, com "detalhes" para abrir */
+.al .det-btn { white-space: nowrap; }
+.alertas .al, .al-cab { display: grid; grid-template-columns: 22px minmax(210px, 1.35fr) minmax(130px, 1fr) 116px minmax(130px, 1fr) 72px 84px; gap: 16px; align-items: center; padding: 10px 14px; }
+.al-cab { font-size: 15px; font-weight: 600; color: var(--ink-2); border-bottom: 1px solid var(--grid); padding-top: 7px; padding-bottom: 7px; }
+.al-cab .c, .al .c { text-align: center; }
+.al .abre { grid-column: 2 / -1; font-size: 12px; color: var(--ink-2); cursor: auto; border-top: 1px dashed var(--grid); padding-top: 8px; min-width: 0; }
+.al .motivo { display: block; font-size: 12px; color: var(--ink-2); margin-top: 2px; }
+/* barra de ocupação (banco e disco) */
+/* alturas fixas: número 18 + barra 14 + legenda 18 = 50px, para as barras e o ícone ficarem sempre na mesma linha */
+.cel { min-width: 0; } .cel .p { font-weight: 650; font-size: 14px; font-variant-numeric: tabular-nums; text-align: center; height: 18px; line-height: 18px; }
+.cel.vazia .p { height: 32px; padding-top: 18px; line-height: 14px; }
+.cel small, .al .c small { display: block; font-size: 11px; color: var(--ink-2); text-align: center; height: 18px; line-height: 20px; white-space: nowrap; }
+.cel small { overflow: hidden; text-overflow: ellipsis; }
+.medidor { height: 14px; background: var(--trilho); box-shadow: inset 0 0 0 1px var(--border); border-radius: 4px; overflow: hidden; }
+.medidor div { height: 100%; background: var(--bar); border-radius: 0 4px 4px 0; }
+.medidor.warn div { background: var(--warn); } .medidor.crit div { background: var(--crit); }
+/* autogrowth: sim / não / sem informação */
+.ag { display: grid; place-items: center; width: 22px; height: 22px; margin: 14px auto -4px; border-radius: 6px; font-size: 14px; font-weight: 700; line-height: 1; color: #fff; }
+.ag.sim { background: var(--good); } .ag.nao { background: var(--crit); } .ag.info { background: #f18a59; color: #0b0b0b; }
+
+.fonte-btn { border: 1px solid var(--border); border-radius: 6px; background: var(--page); padding: 4px 9px; font-size: 12px; cursor: pointer; white-space: nowrap; }
+.fonte-btn:hover, .fonte-btn.on { border-color: var(--bar); color: var(--bar); }
+/* "fonte": de qual e-mail veio a informação */
+.mail { border: 1px solid var(--border); border-radius: 8px; background: var(--page); padding: 9px 12px; margin-bottom: 8px; overflow: auto; max-height: 340px; }
+.mail .cab { display: flex; flex-wrap: wrap; gap: 2px 18px; margin-bottom: 6px; } .mail .cab b { color: var(--ink); font-weight: 600; word-break: break-all; }
+.mail table { width: auto; border: 0; background: none; border-radius: 0; font-size: 12px; color: var(--ink); } .mail th, .mail td { padding: 3px 18px 3px 0; }
+.mail tr:last-child td { border-bottom: 0; }
+.al .abre .acao-txt { margin-top: 6px; } .al .abre .acao-txt b { color: var(--ink); font-weight: 600; }
+
+/* filtros */
+.filtros { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; margin-top: 14px; font-size: 13px; }
+.filtros select, .filtros input { border: 1px solid var(--border); border-radius: 6px; padding: 5px 8px; background: var(--page); }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+.seg button { border: 0; background: transparent; padding: 5px 11px; cursor: pointer; color: var(--ink-2); font-size: 13px; }
+.seg button.on { background: var(--hover); color: var(--ink); font-weight: 600; box-shadow: inset 0 -2px 0 var(--bar); }
+
+/* números */
+.resumo { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 14px; }
+.num { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; }
+.num .v { font-size: 28px; font-weight: 650; line-height: 1.1; display: flex; align-items: center; gap: 8px; }
+.num .r { font-size: 12px; color: var(--ink-2); }
+
+/* status */
+.ic { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; font-style: normal; font-size: 11px; font-weight: 700; color: #fff; flex: none; }
+.ic.crit { background: var(--crit); } .ic.warn { background: var(--warn); color: #0b0b0b; } .ic.ok { background: var(--good); } .ic.sem, .ic.pq { background: var(--sem); }
+.amb { display: inline-block; font-size: 10px; font-weight: 600; letter-spacing: .03em; padding: 0 5px; border-radius: 4px; border: 1px solid var(--border); color: var(--ink-2); vertical-align: 1px; }
+.amb.p { color: var(--ink); border-color: var(--ink-2); }
+
+/* alertas */
+.alertas { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+.al { border-bottom: 1px solid var(--grid); font-size: 13px; }
+.al:last-child { border-bottom: 0; }
+.al.crit { box-shadow: inset 3px 0 0 var(--crit); }
+.al .onde { word-break: break-all; }
+/* servidor em destaque + clique para filtrar */
+.srv { display: block; font-size: 13px; color: var(--ink-2); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.srv b, .it .nm .srv b { font-size: 14px; font-weight: 700; color: var(--ink); letter-spacing: .01em; }
+.obj { display: block; font-size: 13px; color: var(--ink); margin-top: 1px; word-break: break-all; }
+.it .nm .obj { font-size: 12px; }
+[data-srv] { cursor: pointer; }
+.al[data-srv]:hover, .it[data-srv]:hover, tr[data-srv]:hover td { background: var(--hover); }
+.it[data-srv] { margin: 0 -14px; padding-left: 14px; padding-right: 14px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; background: var(--bar); color: #fff; border: 0; border-radius: 14px; padding: 4px 10px; font-size: 12px; font-weight: 600; cursor: pointer; }
+.chip:hover { filter: brightness(1.1); }
+.barra-srv { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; background: var(--surface); border: 2px solid var(--bar); border-radius: 10px; padding: 10px 14px; margin-top: 10px; font-size: 13px; }
+.barra-srv .srv { display: inline; font-size: 15px; } .barra-srv .srv b { font-size: 17px; }
+.barra-srv .msg b { color: var(--ink); font-weight: 600; }
+dialog { width: min(920px, 94vw); border: 1px solid var(--border); border-radius: 12px; padding: 16px 20px; background: var(--surface); color: var(--ink); }
+dialog::backdrop { background: rgba(0,0,0,.45); }
+.dlg-cab { display: flex; justify-content: space-between; align-items: center; } .dlg-cab h3 { margin: 0; font-size: 16px; }
+.passos { font-size: 13px; padding-left: 20px; margin: 10px 0; } .passos li { margin: 3px 0; }
+textarea.sql { height: 260px; white-space: pre; font-size: 12px; }
+td.st { white-space: nowrap; } td.st .ic { vertical-align: -4px; margin-right: 4px; }
+.al .oque b { font-weight: 600; } .al .oque small { display: block; color: var(--ink-2); font-size: 12px; }
+.al .acao { color: var(--ink-2); font-size: 12px; }
+.extras { list-style: none; margin: 6px 0 0; padding: 6px 0 0; border-top: 1px dashed var(--grid); }
+.extras li { display: flex; gap: 6px; align-items: flex-start; font-size: 12px; color: var(--ink-2); margin: 3px 0; }
+.extras li b { font-weight: 600; color: var(--ink); }
+.extras .ic { width: 14px; height: 14px; font-size: 9px; margin-top: 1px; }
+.mais { padding: 8px 14px; font-size: 12px; }
+.vazio { color: var(--ink-2); font-size: 13px; padding: 16px; text-align: center; background: var(--surface); border: 1px dashed var(--border); border-radius: 10px; }
+
+/* listas com barra */
+.dois { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.lista { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 6px 14px; }
+.it { display: grid; grid-template-columns: minmax(0, 1fr) 110px 120px; gap: 10px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--grid); font-size: 12px; }
+.it:last-child { border-bottom: 0; }
+.it .nm { display: flex; gap: 6px; align-items: flex-start; min-width: 0; }
+.it .nm span { min-width: 0; overflow: hidden; }
+.it .nm b { font-weight: 600; font-size: 13px; word-break: break-all; }
+.it .nm small { display: block; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.it .br { height: 8px; background: var(--trilho); border-radius: 4px; overflow: hidden; }
+.it .br div { height: 100%; background: var(--bar); border-radius: 0 4px 4px 0; }
+.it .vl { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+.it .vl small { display: block; font-weight: 400; color: var(--ink-2); }
+
+/* tabelas */
+table { width: 100%; border-collapse: collapse; font-size: 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+th { text-align: left; color: var(--ink-2); font-weight: 600; padding: 7px 10px; border-bottom: 1px solid var(--grid); white-space: nowrap; }
+td { padding: 6px 10px; border-bottom: 1px solid var(--grid); }
+td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+tr.click { cursor: pointer; } tr.click:hover td { background: var(--hover); }
+tr.det td { background: var(--page); }
+td small { color: var(--ink-2); }
+
+details.bloco { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; margin-top: 16px; }
+details.bloco summary { cursor: pointer; font-weight: 600; }
+details.bloco > div { margin-top: 10px; }
+textarea { width: 100%; height: 120px; border: 1px solid var(--border); border-radius: 8px; background: var(--page); padding: 8px; font: 12px/1.4 Consolas, monospace; resize: vertical; }
+.linha { display: flex; gap: 8px; align-items: center; margin-top: 6px; flex-wrap: wrap; font-size: 12px; }
+.linha input { border: 1px solid var(--border); border-radius: 6px; padding: 4px 6px; background: var(--page); }
+.msg { font-size: 12px; color: var(--ink-2); }
+.nota { font-size: 12px; color: var(--ink-2); margin-top: 8px; }
+.drop { border: 2px dashed var(--border); border-radius: 10px; padding: 18px; text-align: center; color: var(--ink-2); font-size: 13px; }
+@media (max-width: 1000px) { .resumo { grid-template-columns: repeat(2, 1fr); } .dois { grid-template-columns: 1fr; } 
+  .al-cab { display: none; } .alertas .al { grid-template-columns: 22px 1fr 1fr; gap: 10px 14px; } .al .onde { grid-column: 2 / -1; }
+  .al [data-l]::before { content: attr(data-l); display: block; font-size: 11px; color: var(--ink-2); text-align: center; } .al > .ic { grid-row: 1 / span 4; align-self: start; } }
+/* ---- só desta página ---- */
+@media (min-width: 1001px) { .bk .al, .bk .al-cab { grid-template-columns: 22px minmax(210px, 1.3fr) minmax(130px, 1fr) 150px minmax(180px, 1.2fr) 72px 84px; } }
+.bk .al { cursor: pointer; } .bk .al:hover { background: var(--hover); } .bk .al.warn { box-shadow: inset 3px 0 0 var(--warn); }
+.causa b { font-weight: 600; } .causa small { display: block; font-size: 12px; color: var(--ink-2); }
+.bk .al .abre h4 { margin: 14px 0 6px; font-size: 13px; color: var(--ink); } .bk .al .abre h4:first-child { margin-top: 2px; }
+.fatos { display: flex; flex-wrap: wrap; gap: 4px 22px; } .fatos b { color: var(--ink); font-weight: 600; }
+/* linha do tempo: uma linha por dia; a altura também muda com a situação (não depende só da cor) */
+.tl { display: grid; grid-template-columns: 74px 1fr; gap: 5px 10px; align-items: end; max-width: 1000px; }
+.tl .d { font-variant-numeric: tabular-nums; white-space: nowrap; line-height: 20px; }
+.tl .t { position: relative; height: 20px; border-bottom: 1px solid var(--grid); }
+.tl .t i { position: absolute; bottom: 0; border-right: 1px solid var(--surface); border-radius: 2px 2px 0 0; }
+.tl .eixo { display: flex; justify-content: space-between; font-size: 11px; }
+i.ok { height: 6px; background: var(--good); } i.atraso { height: 11px; background: var(--warn); } i.parcial { height: 15px; background: #f18a59; } i.falha { height: 20px; background: var(--crit); }
+.leg2 { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 8px 0 0; } .leg2 i { display: inline-block; width: 10px; margin-right: 5px; border-radius: 2px 2px 0 0; }
+.rolar { max-height: 300px; overflow: auto; border: 1px solid var(--border); border-radius: 8px; } .rolar table { border: 0; border-radius: 0; color: var(--ink); }
+.rolar th { position: sticky; top: 0; background: var(--surface); }
+.matriz td, .matriz th { text-align: center; } .matriz td:first-child, .matriz th:first-child { text-align: left; }
+.matriz td small { display: block; font-size: 10px; } .matriz .ic { vertical-align: middle; }
+.rolar-x { overflow-x: auto; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topo">
+    <div><h1>Falhas de backup SQL Server</h1><div class="meta" id="meta"></div></div>
+    <div class="tema">Tema
+      <div class="seg" id="fTema"><button data-v="auto" title="Segue o tema do Windows">Automático</button><button data-v="claro">☀ Claro</button><button data-v="escuro">☾ Escuro</button></div>
+    </div>
+  </div>
+  <nav class="paginas"><a href="painel.html">Espaço e alertas</a><a href="backup.html" class="on" aria-current="page">Falhas de backup</a></nav>
+  <div id="faixa"></div>
+
+  <div class="filtros">
+    <span>Mostrar</span>
+    <div class="seg" id="fSit"><button data-v="">Todos</button><button data-v="crit">Falhando</button><button data-v="warn">Atenção</button><button data-v="ok">OK</button></div>
+    <input type="search" id="fBusca" placeholder="Buscar servidor, job ou banco" style="width:230px">
+    <span style="flex:1"></span>
+    <button class="btn pri" id="btnPasta" title="Relê a pasta dos e-mails (e as subpastas) e importa só os arquivos novos">⟳ Atualizar da pasta</button>
+  </div>
+
+  <nav class="abas" id="abas">
+    <button data-aba="resumo">Resumo</button><button data-aba="historico">Histórico</button><button data-aba="importar">Importar</button>
+  </nav>
+
+  <section data-aba="resumo">
+    <div class="resumo" id="resumo"></div>
+    <h2>Situação por servidor <small>conforme o último e-mail de cada job · clique na linha para ver os detalhes</small></h2>
+    <div id="lista" class="bk"></div>
+  </section>
+
+  <section data-aba="historico">
+    <h2>Dia a dia <small>últimos 14 dias com e-mail · o número é a quantidade de ciclos com falha</small></h2>
+    <div id="matriz" class="rolar-x"></div>
+    <h2>E-mails recebidos</h2>
+    <div id="emails"></div>
+  </section>
+
+  <section data-aba="importar">
+    <div class="linha" style="margin:14px 0 10px">
+      <button class="btn pri" id="btnPasta2">⟳ Atualizar da pasta</button><span class="msg" id="nomePasta"></span>
+      <label class="link" title="Escolha a pasta principal: as subpastas também são lidas">ou escolher pasta (sem lembrar)<input type="file" id="dirIn" webkitdirectory multiple hidden></label>
+    </div>
+    <div class="drop">Arraste aqui os e-mails ou pastas inteiras (<b>.msg</b>, <b>.eml</b> ou <b>.txt</b>) ou
+      <label class="link" style="font-size:13px">clique para escolher arquivos<input type="file" id="fileIn" accept=".txt,.eml,.msg" multiple hidden></label>.
+      <div class="msg" style="margin-top:6px">Pode ser a mesma pasta do outro painel: aqui só entram os e-mails de backup.</div></div>
+    <div class="msg" id="msgImport" style="margin-top:8px"></div>
+    <details style="margin-top:10px"><summary class="msg" style="cursor:pointer">Ou colar o texto de um e-mail</summary>
+      <div class="linha">Assunto (se não estiver no texto) <input type="text" id="assuntoColado" style="width:360px" placeholder="[Failed] Nome do job"></div>
+      <textarea id="txtColado" placeholder="Cole aqui o conteúdo do e-mail"></textarea>
+      <div class="linha"><button class="btn pri" id="btnColar">Importar texto</button></div></details>
+    <div class="linha" style="margin-top:18px"><button class="btn" id="btnExport">Salvar backup dos dados</button>
+      <label class="btn">Restaurar<input type="file" id="fileBkp" accept=".json" hidden></label><button class="btn" id="btnZerar">Apagar tudo</button></div>
+    <div class="nota"><b>Regras</b> —
+      <b>⛔ Falhando:</b> no último ciclo do e-mail ainda havia banco sem backup (ou o job terminou com erro, quando o e-mail não traz ciclos).
+      <b>⚠️ Atenção:</b> houve falha ou atraso, mas o último ciclo terminou bem; ou há banco sem backup de base.
+      <b>Bancos sem backup</b> não conta os excluídos do job (Excluded).
+      <b>Último ciclo bom:</b> fim do último ciclo em que nenhum banco ficou de fora.
+      As horas são contadas até o último ciclo do e-mail, não até agora: se o Veeam só envia e-mail quando falha, uma recuperação não aparece aqui.</div>
+  </section>
+</div>
+
+<script>
+  (function () {
+    const aplicar = t => {
+      if (t === 'claro' || t === 'escuro') document.documentElement.dataset.tema = t; else delete document.documentElement.dataset.tema;
+      document.querySelectorAll('#fTema button').forEach(b => b.classList.toggle('on', b.dataset.v === (t || 'auto')));
+    };
+    let t; try { t = localStorage.getItem('monitorbd-tema') || 'auto'; } catch (e) { t = 'auto'; }
+    aplicar(t);
+    document.querySelectorAll('#fTema button').forEach(b => b.onclick = () => { try { localStorage.setItem('monitorbd-tema', b.dataset.v); } catch (e) {} aplicar(b.dataset.v); });
+  })();
+</script>
+<script src="exemplo-backup.js"></script>
+<script>
+(function () {
+  'use strict';
+  const CHAVE = 'monitorbd-backup-v1';
+  const $ = id => document.getElementById(id);
+  const nf = new Intl.NumberFormat('pt-BR');
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const pad = n => String(n).padStart(2, '0');
+  const fmtData = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const hoje = () => fmtData(new Date());
+  const ic = s => `<i class="ic ${s}">${{ crit: '!', warn: '!', ok: '✓' }[s]}</i>`;
+  // instantes em segundos, na hora local do e-mail
+  const D = s => new Date(s * 1000);
+  const dia = s => fmtData(D(s));
+  const ddmm = s => `${pad(D(s).getDate())}/${pad(D(s).getMonth() + 1)}`;
+  const hhmm = s => `${pad(D(s).getHours())}:${pad(D(s).getMinutes())}`;
+  const quando = s => s ? `${ddmm(s)} ${hhmm(s)}` : '—';
+  const duracao = s => { const m = Math.round(s / 60); return m < 60 ? `${m} min` : m < 2880 ? `${Math.floor(m / 60)} h${m % 60 && m < 600 ? ' ' + m % 60 + ' min' : ''}` : `${Math.floor(m / 1440)} d ${Math.floor(m % 1440 / 60)} h`; };
+  const plural = (n, um, varios) => `${nf.format(n)} ${n === 1 ? um : varios}`;
+
+  // ------------------------------------------------------------------ estado (fica neste navegador)
+  const novo = () => ({ execs: {}, arquivos: {}, cfg: { sit: '', busca: '', aba: 'resumo' } });
+  let S; try { S = JSON.parse(localStorage.getItem(CHAVE)); } catch (e) { S = null; }
+  if (S) S = Object.assign(novo(), S);
+  const salvar = () => { try { localStorage.setItem(CHAVE, JSON.stringify(S)); } catch (e) { alert('Não foi possível salvar no navegador (espaço cheio?). Use "Salvar backup dos dados".'); } };
+
+  // ------------------------------------------------------------------ leitura dos arquivos de e-mail (igual ao painel.html)
+  // texto colado ou .txt: e-mails do Outlook (com "De:/Enviado em:") ou um e-mail só (1ª linha = [assunto])
+  const MESES = { janeiro: 1, fevereiro: 2, 'março': 3, marco: 3, abril: 4, maio: 5, junho: 6, julho: 7, agosto: 8, setembro: 9, outubro: 10, novembro: 11, dezembro: 12,
+    january: 1, february: 2, march: 3, april: 4, may: 5, june: 6, july: 7, august: 8, september: 9, october: 10, november: 11, december: 12 };
+  const iso = (a, m, d) => `${a}-${pad(m)}-${pad(d)}`;
+  function lerDataCabecalho(s) {
+    s = (s || '').toLowerCase(); let m;
+    if ((m = s.match(/(\d{4})-(\d{2})-(\d{2})/))) return m[0];
+    if ((m = s.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/))) return iso(+m[3], +m[2], +m[1]);
+    if ((m = s.match(/(\d{1,2}) de ([a-zç]+) de (\d{4})/)) && MESES[m[2]]) return iso(+m[3], MESES[m[2]], +m[1]);
+    if ((m = s.match(/([a-z]+) (\d{1,2}), (\d{4})/)) && MESES[m[1]]) return iso(+m[3], MESES[m[1]], +m[2]);
+    return null;
+  }
+  const RE_DE = /^(de|from)\s*:/i, RE_ENVIO = /^(enviado em|enviada em|sent|data|date)\s*:/i, RE_ASSUNTO = /^(assunto|subject)\s*:/i;
+  const RE_CAB = /^(de|from|enviado em|enviada em|sent|data|date|para|to|cc|cco|bcc|assunto|subject|importância|importance|anexos|attachments)\s*:/i;
+  function separarEmails(txt) {
+    const linhas = txt.split(/\r?\n/), blocos = [];
+    let atual = null;
+    linhas.forEach((l, i) => {
+      const t = l.trim();
+      if (RE_DE.test(t) && linhas.slice(i + 1, i + 6).some(x => RE_ENVIO.test(x.trim()))) { atual = { cab: [t], corpo: [] }; blocos.push(atual); return; }
+      if (!atual) return;
+      if (!atual.corpo.length && /^-{20,}$/.test(t)) return;                   // linha separadora do .txt exportado
+      if (!atual.corpo.length && RE_CAB.test(t)) atual.cab.push(t); else atual.corpo.push(l);
+    });
+    const campo = (b, re) => { const l = b.cab.find(x => re.test(x)); return l ? l.slice(l.indexOf(':') + 1).trim() : ''; };
+    return blocos.map(b => ({ data: lerDataCabecalho(campo(b, RE_ENVIO)), ts: lerInstante(campo(b, RE_ENVIO)), de: campo(b, RE_DE), assunto: campo(b, RE_ASSUNTO), corpo: b.corpo.join('\n') }));
+  }
+  function blocosDeTexto(txt, nomeArquivo, assuntoPadrao) {
+    const blocos = separarEmails(txt);
+    if (blocos.length) return blocos;
+    const primeira = txt.split(/\r?\n/).map(l => l.trim()).find(Boolean) || '';
+    const assunto = /^\[.+\]/.test(primeira) ? primeira
+      : nomeArquivo ? nomeArquivo.replace(/\.(txt|eml)$/i, '').replace(/^[0-9a-f]{8}-/i, '') : (assuntoPadrao || '');
+    return [{ data: null, assunto, corpo: txt }];
+  }
+  async function lerArquivoTexto(f) {
+    const b = new Uint8Array(await f.arrayBuffer());
+    if (b[0] === 0xFF && b[1] === 0xFE) return new TextDecoder('utf-16le').decode(b);
+    if (b[0] === 0xFE && b[1] === 0xFF) return new TextDecoder('utf-16be').decode(b);
+    try { return new TextDecoder('utf-8', { fatal: true }).decode(b); } catch (e) { return new TextDecoder('windows-1252').decode(b); }
+  }
+
+  // .eml (MIME): cabeçalho Date/Subject, partes texto/HTML, base64/quoted-printable, anexos de texto
+  const binStr = u8 => { let s = ''; for (let i = 0; i < u8.length; i += 8192) s += String.fromCharCode.apply(null, u8.subarray(i, i + 8192)); return s; };
+  const paraBytes = s => { const u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i) & 255; return u; };
+  const decodCharset = (bin, cs) => { try { return new TextDecoder((cs || 'utf-8').trim()).decode(paraBytes(bin)); } catch (e) { return new TextDecoder('utf-8').decode(paraBytes(bin)); } };
+  const qp = s => s.replace(/=\r?\n/g, '').replace(/=([0-9A-F]{2})/gi, (m, h) => String.fromCharCode(parseInt(h, 16)));
+  const b64 = s => { try { return atob(s.replace(/[^A-Za-z0-9+/=]/g, '')); } catch (e) { return ''; } };
+  const parametro = (v, n) => { const m = (v || '').match(new RegExp(';\\s*' + n + '\\s*=\\s*"?([^";\\r\\n]+)"?', 'i')); return m ? m[1].trim() : null; };
+  const palavrasMime = s => (s || '').replace(/\?=\s+=\?/g, '?==?')
+    .replace(/=\?([^?]+)\?([bq])\?([^?]*)\?=/gi, (m, cs, e, t) => decodCharset(e.toLowerCase() === 'b' ? b64(t) : qp(t.replace(/_/g, ' ')), cs));
+  function cabecalhoMime(raw) {
+    const m = raw.match(/\r?\n\r?\n/), i = m ? m.index : raw.length, h = {};
+    raw.slice(0, i).replace(/\r?\n[ \t]+/g, ' ').split(/\r?\n/).forEach(l => {
+      const p = l.indexOf(':'); if (p <= 0) return;
+      const k = l.slice(0, p).trim().toLowerCase(); if (!(k in h)) h[k] = l.slice(p + 1).trim();
+    });
+    return { h, corpo: m ? raw.slice(i + m[0].length) : '' };
+  }
+  function partesMime(raw, saida) {
+    const { h, corpo } = cabecalhoMime(raw), ct = (h['content-type'] || 'text/plain').toLowerCase();
+    if (ct.startsWith('multipart/')) {
+      const fr = parametro(h['content-type'], 'boundary'); if (!fr) return;
+      corpo.split('--' + fr).slice(1).forEach(p => { if (!p.startsWith('--')) partesMime(p.replace(/^\r?\n/, ''), saida); });
+      return;
+    }
+    if (ct.startsWith('message/rfc822')) { partesMime(corpo, saida); return; }
+    if (!ct.startsWith('text/')) return;
+    const cte = (h['content-transfer-encoding'] || '').toLowerCase();
+    const bin = cte === 'base64' ? b64(corpo) : cte === 'quoted-printable' ? qp(corpo) : corpo;
+    saida.push({ html: ct.startsWith('text/html'), txt: decodCharset(bin, parametro(h['content-type'], 'charset')) });
+  }
+  function htmlParaTexto(html) {
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    doc.querySelectorAll('style,script,head').forEach(e => e.remove());
+    // quebras do código-fonte não são quebras de linha do e-mail
+    const w = doc.createTreeWalker(doc.documentElement, NodeFilter.SHOW_TEXT); while (w.nextNode()) w.currentNode.data = w.currentNode.data.replace(/[ \t\r\n]+/g, ' ');
+    doc.querySelectorAll('br').forEach(e => e.replaceWith('\n'));
+    doc.querySelectorAll('td,th').forEach(e => e.append('\t'));
+    doc.querySelectorAll('tr,p,div,li,pre,h1,h2,h3,h4,table').forEach(e => e.append('\n'));
+    return doc.body ? doc.body.textContent : '';
+  }
+  function lerEml(u8, soHtml) {
+    const raw = binStr(u8), { h } = cabecalhoMime(raw), partes = [];
+    partesMime(raw, partes);
+    const textos = soHtml ? [] : partes.filter(p => !p.html);
+    const corpo = (textos.length ? textos.map(p => p.txt) : partes.filter(p => p.html).map(p => htmlParaTexto(p.txt))).join('\n');
+    const dt = h.date ? new Date(h.date.replace(/\s*\([^)]*\)\s*$/, '')) : null;
+    return { data: dt && !isNaN(dt) ? fmtData(dt) : null, ts: dt && !isNaN(dt) ? Math.floor(dt / 1000) : null, de: palavrasMime(h.from), assunto: palavrasMime(h.subject), corpo };
+  }
+  // .msg do Outlook: arquivo "Compound File" (OLE). Lê assunto, corpo (texto ou HTML) e data de entrega.
+  function lerCfb(u8) {
+    const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+    const u16 = o => dv.getUint16(o, true), u32 = o => dv.getUint32(o, true);
+    if (u32(0) !== 0xE011CFD0 || u32(4) !== 0xE11AB1A1) throw new Error('não é um .msg do Outlook');
+    const ss = 1 << u16(0x1E), mss = 1 << u16(0x20), corte = u32(0x38);
+    const off = s => (s + 1) * ss, porSetor = ss / 4, FIM = 0xFFFFFFFE;
+    // DIFAT -> FAT
+    const difat = []; for (let i = 0; i < 109; i++) difat.push(u32(0x4C + i * 4));
+    for (let s = u32(0x44), n = u32(0x48); n-- > 0 && s < FIM;) {
+      for (let i = 0; i < porSetor - 1; i++) difat.push(u32(off(s) + i * 4));
+      s = u32(off(s) + (porSetor - 1) * 4);
+    }
+    const fat = [];
+    difat.slice(0, u32(0x2C)).forEach(s => { if (s < FIM) for (let i = 0; i < porSetor; i++) fat.push(u32(off(s) + i * 4)); });
+    const cadeia = (s, tab) => { const r = []; while (s < FIM && r.length <= tab.length) { r.push(s); s = tab[s]; } return r; };
+    const lerCadeia = s => { const c = cadeia(s, fat), out = new Uint8Array(c.length * ss); c.forEach((x, i) => out.set(u8.subarray(off(x), off(x) + ss), i * ss)); return out; };
+    // diretório
+    const dir = lerCadeia(u32(0x30)), ddv = new DataView(dir.buffer), ent = [];
+    for (let o = 0; o + 128 <= dir.length; o += 128) {
+      const nl = ddv.getUint16(o + 0x40, true);
+      ent.push({ nome: new TextDecoder('utf-16le').decode(dir.subarray(o, o + Math.max(0, nl - 2))), tipo: dir[o + 0x42],
+        esq: ddv.getUint32(o + 0x44, true), dir: ddv.getUint32(o + 0x48, true), filho: ddv.getUint32(o + 0x4C, true),
+        ini: ddv.getUint32(o + 0x74, true), tam: ddv.getUint32(o + 0x78, true) });
+    }
+    const raiz = ent[0], miniStream = raiz && raiz.ini < FIM ? lerCadeia(raiz.ini) : new Uint8Array(0);
+    const miniFat = []; if (u32(0x40)) { const m = lerCadeia(u32(0x3C)), mdv = new DataView(m.buffer); for (let i = 0; i < m.length; i += 4) miniFat.push(mdv.getUint32(i, true)); }
+    const conteudo = e => {
+      if (e.tam < corte) { const c = cadeia(e.ini, miniFat), out = new Uint8Array(c.length * mss); c.forEach((x, i) => out.set(miniStream.subarray(x * mss, x * mss + mss), i * mss)); return out.subarray(0, e.tam); }
+      return lerCadeia(e.ini).subarray(0, e.tam);
+    };
+    // só os fluxos de 1º nível (ignora anexos e destinatários)
+    const topo = {}, visit = i => { if (i >= ent.length || i >= FIM) return; const e = ent[i]; if (e.tipo === 2) topo[e.nome.toUpperCase()] = e; visit(e.esq); visit(e.dir); };
+    visit(raiz.filho);
+    return { ler: nome => topo[nome.toUpperCase()] ? conteudo(topo[nome.toUpperCase()]) : null };
+  }
+  function lerMsg(u8, soHtml) {
+    const c = lerCfb(u8), prop = id => {
+      const w = c.ler(`__substg1.0_${id}001F`); if (w) return new TextDecoder('utf-16le').decode(w).replace(/\0+$/, '');
+      const a = c.ler(`__substg1.0_${id}001E`); if (a) return new TextDecoder('windows-1252').decode(a).replace(/\0+$/, '');
+      return '';
+    };
+    let corpo = soHtml ? '' : prop('1000');
+    if (!corpo.trim()) {
+      const h = c.ler('__substg1.0_10130102') || c.ler('__substg1.0_1013001F');
+      if (h) {
+        const cs = (binStr(h.subarray(0, 2000)).match(/charset=["']?([\w-]+)/i) || [])[1];
+        let html; try { html = new TextDecoder(cs || 'utf-8', { fatal: !cs }).decode(h); } catch (e) { html = new TextDecoder('windows-1252').decode(h); }
+        corpo = htmlParaTexto(html);
+      }
+    }
+    // data: entrega (0E06) > envio (0039) > criação (3007), FILETIME no stream de propriedades
+    let ts = null; const p = c.ler('__properties_version1.0');
+    if (p) {
+      const pdv = new DataView(p.buffer, p.byteOffset, p.byteLength), datas = {};
+      for (let o = 32; o + 16 <= p.length; o += 16) {
+        const tag = pdv.getUint32(o, true);
+        if ((tag & 0xFFFF) === 0x0040) datas[(tag >>> 16).toString(16).toUpperCase().padStart(4, '0')] = (pdv.getUint32(o + 12, true) * 4294967296 + pdv.getUint32(o + 8, true)) / 1e4 - 11644473600000;
+      }
+      ts = datas['0E06'] || datas['0039'] || datas['3007'] || null;
+    }
+    return { data: ts ? fmtData(new Date(ts)) : null, ts: ts ? Math.floor(ts / 1000) : null, de: prop('0C1A'), assunto: prop('0037'), corpo };
+  }
+  function lerInstante(s) {
+    const d = lerDataCabecalho(s), h = String(s || '').match(/(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(am|pm)?/i);
+    if (!d) return null;
+    let hh = h ? +h[1] : 0; if (h && h[4]) hh = hh % 12 + (/pm/i.test(h[4]) ? 12 : 0);
+    return new Date(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10), hh, h ? +h[2] : 0, h && h[3] ? +h[3] : 0) / 1000;
+  }
+
+  // ------------------------------------------------------------------ mensagens do Veeam → causa em português
+  const lista = s => s.split(';').map(x => x.trim()).filter(Boolean);
+  function causaDe(msg) {
+    let m;
+    if ((m = msg.match(/^Failed to save SQL Server transaction log backup file for databases?:\s*(.+?)\s+to repository/i)))
+      return { cod: 'repo', sev: 'crit', tit: 'Não salvou no repositório', dbs: lista(m[1]),
+        acao: 'Verificar no Veeam se o repositório está acessível e com espaço livre (o e-mail não diz o motivo). Depois de corrigir, confirmar que o próximo ciclo voltou e conferir se a cadeia de log continua válida; na dúvida, rodar o backup principal de novo.' };
+    if ((m = msg.match(/do not match any existing database backup:\s*(.+)$/i)))
+      return { cod: 'base', sev: 'warn', tit: 'Log sem backup de base', dbs: lista(m[1]),
+        acao: 'O Veeam não achou um backup do banco que combine com estes logs: sem ele, os logs não servem para restaurar. Rodar o job de backup principal do servidor.' };
+    if (/took longer than desired log backup interval/i.test(msg))
+      return { cod: 'atraso', sev: 'warn', tit: 'Ciclo demorou mais que o intervalo', dbs: [], acao: 'Ver se havia carga grande ou outro backup no mesmo horário; se for frequente, aumentar o intervalo do job.' };
+    const db = (msg.match(/^Failed to perform internal backup \(([^)]+)\)/i) || [])[1], cam = (msg.match(/"(\\\\[^\\"]+\\[^\\"]+)/) || [])[1];
+    const dbs = db ? [db] : [], em = cam ? ` em ${cam}` : '';
+    if (/not enough space|failed:\s*112\b|espaço (insuficiente|em disco)/i.test(msg))
+      return { cod: 'espaco' + em, sev: 'crit', tit: em ? 'Sem espaço' + em : 'Sem espaço em disco', dbs, acao: 'Liberar espaço ou expandir o disco desse destino: o backup do log não coube.' };
+    if (/access is denied|acesso negado|failed:\s*5\(/i.test(msg)) return { cod: 'acesso' + em, sev: 'crit', tit: 'Acesso negado' + em, dbs, acao: 'Conferir a permissão da conta do serviço do SQL Server e do Veeam nesse destino.' };
+    if (/network path|network name|failed:\s*(53|64|67)\(/i.test(msg)) return { cod: 'rede' + em, sev: 'crit', tit: 'Destino não acessível pela rede' + em, dbs, acao: 'Testar o acesso ao caminho a partir do servidor.' };
+    if (/login failed|cannot open database/i.test(msg)) return { cod: 'login', sev: 'crit', tit: 'Falha de login no SQL Server', dbs, acao: 'Conferir a conta que o Veeam usa para acessar a instância.' };
+    if (/timeout|timed out/i.test(msg)) return { cod: 'timeout', sev: 'crit', tit: 'Tempo esgotado', dbs, acao: 'Ver carga do servidor e da rede no horário da falha.' };
+    if (/\bVSS\b|snapshot/i.test(msg)) return { cod: 'vss', sev: 'crit', tit: 'Falha de VSS / snapshot', dbs, acao: 'Ver os VSS writers do servidor (vssadmin list writers) e o log de eventos do Windows.' };
+    const limpo = msg.replace(/\{[0-9a-f-]{36}\}/gi, '{…}');
+    return { cod: 'outro' + limpo.replace(/\([^)]*\)|\d+/g, '').slice(0, 80), sev: /fail|error|cannot|unable|erro|falha/i.test(msg) ? 'crit' : 'warn', tit: limpo.length > 90 ? limpo.slice(0, 90) + '…' : limpo, dbs, acao: 'Ver a mensagem completa em "fonte" e o log da sessão no Veeam.' };
+  }
+
+  // ------------------------------------------------------------------ e-mail do Veeam → uma execução por servidor
+  const RE_STATUS = { failed: 'crit', error: 'crit', warning: 'warn', success: 'ok' };
+  const ehVeeam = b => /^\s*\[(failed|warning|success)\]/i.test(b.assunto || '') || /Veeam Backup/i.test(b.corpo || '');
+  function analisar(b) {
+    const r = { assunto: b.assunto || '', tipo: '', job: '', status: '', ini: null, res: {}, vms: [], det: {} };
+    let sec = null, cab = [], srv = '', atual = null, topo = true;
+    const alvo = s => r.det[s] || (r.det[s] = { dbs: [], iv: [] });
+    const ROT = ['protected', 'unprotected', 'excluded', 'sla', 'misses', 'max delay', 'backup size', 'data size', 'success', 'warning', 'errors'];
+    for (const bruta of String(b.corpo || '').replace(/\u00a0/g, ' ').split(/\r?\n/)) {
+      const c = bruta.replace(/^\s+/, '').replace(/\s+$/, '').split('\t').map(x => x.trim()), l = c.join(' ').trim(); let m;
+      if (!l) continue;
+      if (/^Veeam Backup/i.test(l)) { atual = null; sec = null; continue; }
+      if (c.length === 1 && !l.includes(':') && (m = l.match(/^(?:(.+?)\s+)?(Interval )?Details$/i))) { topo = false; atual = null; sec = null; srv = m[1] || ''; continue; }
+      const c0 = c[0].toLowerCase(), c1 = (c[1] || '').toLowerCase();
+      if (c0 === 'name' && c1 === 'status') { topo = false; sec = 'vm'; cab = c.map(x => x.toLowerCase()); atual = null; continue; }
+      if (c0 === 'database' && c1 === 'status') { sec = 'db'; atual = null; continue; }
+      if (c0 === 'start time' && c1 === 'end time') { sec = 'iv'; atual = null; continue; }
+      if (topo) {
+        if (!r.job && (m = l.match(/^(.*?\bjob)(?:\s*\([^)]*\))?:\s*(.+)$/i))) { r.tipo = m[1]; r.job = m[2]; }
+        else if (!r.status && RE_STATUS[l.toLowerCase()]) r.status = RE_STATUS[l.toLowerCase()];
+        else if ((m = l.match(/^(\d+) of (\d+) .*processed/i))) { r.res.feitos = +m[1]; r.res.total = +m[2]; }
+        else if (!r.ini && c.length === 1 && /\d{4}/.test(l) && /\d:\d\d/.test(l)) r.ini = lerInstante(l);
+        else if (c.length > 1) for (let i = 0; i < c.length - 1; i++) if (ROT.includes(c[i].toLowerCase())) { r.res[c[i].toLowerCase()] = c[i + 1]; i++; }
+        continue;
+      }
+      if (sec === 'vm' && c.length >= 4 && /^(success|warning|failed|error|pending|none)$/i.test(c[1])) {
+        atual = { srv: c[0], status: c[1].toLowerCase(), msgs: [], v: {} }; cab.forEach((h, i) => atual.v[h] = c[i] || '');
+        if (atual.v.details) atual.msgs.push(atual.v.details); r.vms.push(atual);
+      } else if (sec === 'db' && c.length >= 5 && /^\d+$/.test(c[2])) {
+        atual = { n: c[0], excl: /^excluded/i.test(c[1]), s: +c[2], w: +c[3], e: +c[4], lido: c[5] || '', msgs: c[7] ? [c[7]] : [] }; alvo(srv).dbs.push(atual);
+      } else if (sec === 'iv' && c.length >= 6 && /^\d{1,2}:\d{2}/.test(c[0])) {
+        atual = { a: c[0], b: c[1], dur: c[2], atr: c[3], p: +c[4], u: +c[5], lido: c[6] || '', msgs: c[8] ? [c[8]] : [] }; alvo(srv).iv.push(atual);
+      } else if (atual) atual.msgs.push(l);
+    }
+    return r;
+  }
+  const segDia = s => { const t = lerInstante('2000-01-01 ' + s), z = D(t); return z.getHours() * 3600 + z.getMinutes() * 60 + z.getSeconds(); };
+  function montar(b) {
+    const r = analisar(b), sub = (b.assunto || '').match(/^\s*\[(\w+)\]\s*(.+?)(?:\s+\(\d+ [^)]*\).*)?$/);
+    const status = r.status || (sub && RE_STATUS[sub[1].toLowerCase()]) || '', jobBruto = r.job || (sub ? sub[2] : '');
+    if (!status || !jobBruto) return [];
+    const log = /transaction log/i.test(jobBruto + r.tipo) || /^log backup/i.test(r.tipo);
+    const job = jobBruto.replace(/\s*SQL Server Transaction Log Backup\s*$/i, ''), fim = b.ts || r.ini || Math.round(Date.now() / 1000);
+    const vms = r.vms.length ? r.vms : [{ srv: Object.keys(r.det)[0] || (job.match(/[^_\s]+$/) || [job])[0], status: '', msgs: [], v: {} }];
+    return vms.map(vm => {
+      const det = r.det[vm.srv] || { dbs: [], iv: [] }, unico = vms.length === 1;
+      const st = !unico && RE_STATUS[vm.status] ? RE_STATUS[vm.status] : status;
+      const excl = det.dbs.length ? det.dbs.filter(d => d.excl).length : unico ? +r.res.excluded || 0 : 0;
+      const e = { srv: vm.srv, job, log, st, ini: r.ini, fim, assunto: r.assunto, de: b.de || '', excl, sla: vm.v.sla || (unico && r.res.sla) || '', perdas: vm.v.misses || '',
+        intervalo: vm.v.interval || '', atrasoMax: vm.v['max delay'] || '', lido: vm.v.read || '', causas: [], iv: [], dbs: [] };
+      const cs = new Map();
+      const anota = (msg, t) => { const c = causaDe(msg); let x = cs.get(c.cod);
+        if (!x) { x = { ...c, dbs: new Set(), n: 0, pri: t, ult: t, ex: msg.slice(0, 420) }; cs.set(c.cod, x); }
+        c.dbs.forEach(d => x.dbs.add(d)); x.n++; if (t) { x.pri = x.pri ? Math.min(x.pri, t) : t; x.ult = Math.max(x.ult || 0, t); } return c; };
+      // ciclos: o e-mail só traz a hora; a data vem do início da sessão, virando o dia quando a hora "volta"
+      const falhas = {}, ultOk = {};
+      if (det.iv.length) {
+        const base = D(r.ini || fim); let d0 = new Date(base.getFullYear(), base.getMonth(), base.getDate()), ant = r.ini ? base.getHours() * 3600 + base.getMinutes() * 60 + base.getSeconds() : 0;
+        const vira = () => { d0 = new Date(d0.getFullYear(), d0.getMonth(), d0.getDate() + 1); };
+        const vivos = det.dbs.filter(d => !d.excl).map(d => d.n);
+        det.iv.forEach(i => {
+          const a = segDia(i.a), z = segDia(i.b); if (a < ant - 60) vira(); ant = a;
+          const ta = d0 / 1000 + a, tz = d0 / 1000 + z + (z < a ? 86400 : 0);
+          const cods = i.msgs.map(x => anota(x, ta)), fora = Math.max(0, i.u - excl);
+          const ruins = new Set(!fora ? [] : i.p === 0 ? vivos : cods.filter(c => c.cod !== 'base').flatMap(c => c.dbs));
+          vivos.forEach(d => { if (ruins.has(d)) falhas[d] = (falhas[d] || 0) + 1; else ultOk[d] = tz; });
+          const atras = cods.some(c => c.cod === 'atraso' || c.sev === 'crit');
+          e.iv.push([ta, tz, fora, i.p, !fora ? (atras ? 1 : 0) : i.p === 0 ? 3 : 2, i.lido, [...new Set(cods.map(c => c.cod))]]);
+        });
+      } else vm.msgs.forEach(x => anota(x, null));
+      e.causas = [...cs.values()].map(c => ({ ...c, dbs: [...c.dbs].sort((a, b) => a.localeCompare(b)) }));
+      e.dbs = det.dbs.map(d => ({ n: d.n, excl: d.excl, s: d.s, w: d.w, e: d.e, lido: d.lido, ult: ultOk[d.n] || null, f: falhas[d.n] || 0 }));
+      resumir(e, unico ? r.res : {});
+      return e;
+    });
+  }
+  function resumir(e, res) {
+    const n = e.iv.length;
+    e.dias = {};
+    if (n) {
+      const ult = e.iv[n - 1], bom = [...e.iv].reverse().find(i => !i[2]);
+      e.total = ult[2] + ult[3]; e.fora = ult[2]; e.bom = bom ? bom[1] : null; e.ate = ult[1];
+      e.falhos = e.iv.filter(i => i[2]).length; e.ciclos = n;
+      e.iv.forEach(i => { const d = e.dias[dia(i[0])] || (e.dias[dia(i[0])] = [0, 0, 0]); d[0]++; if (i[2]) d[1]++; else if (i[4]) d[2]++; });
+      const base = e.causas.some(c => c.cod === 'base');
+      e.sit = e.fora ? 'crit' : e.falhos || base || e.iv.some(i => i[4]) ? 'warn' : e.st === 'ok' ? 'ok' : 'warn';
+      e.rec = !e.fora && e.falhos > 0;
+    } else {
+      e.sit = e.st; e.ate = e.fim; e.total = res.total || null; e.fora = res.total != null && e.st !== 'ok' ? res.total - (res.feitos || 0) : null;
+      e.dias[dia(e.fim)] = [1, e.st === 'crit' ? 1 : 0, e.st === 'warn' ? 1 : 0];
+    }
+    // causa principal: a do período de falha atual; sem ela, a mais grave do e-mail
+    const seq = []; for (let i = n - 1; i >= 0 && e.iv[i][2]; i--) seq.push(...e.iv[i][6]);
+    const peso = c => (c.sev === 'crit' ? 0 : 10) + (seq.includes(c.cod) ? 0 : 1);
+    e.causas.sort((a, b) => peso(a) - peso(b) || b.n - a.n);
+  }
+  const chaveJob = e => `${e.srv}|${e.job}|${e.log ? 'log' : 'full'}`.toLowerCase();
+
+  function importarBlocos(blocos) {
+    let ok = 0, fora = 0, vazios = 0;
+    blocos.forEach(b => {
+      if (!ehVeeam(b)) { fora++; return; }
+      const es = b.execs || montar(b); if (!es.length) { vazios++; return; }
+      ok++;
+      es.forEach(e => { const id = chaveJob(e) + '|' + (e.ini || e.fim), a = S.execs[id]; if (!a || a.fim <= e.fim) S.execs[id] = e; });   // o e-mail mais novo da mesma sessão substitui
+    });
+    // limpeza: 90 dias; os ciclos ficam só nas 5 execuções mais recentes de cada job
+    const lim = Date.now() / 1000 - 90 * 86400, por = {};
+    Object.entries(S.execs).sort((a, b) => b[1].fim - a[1].fim).forEach(([id, e]) => {
+      const l = por[chaveJob(e)] || (por[chaveJob(e)] = []); l.push(id);
+      if (l.length > 1 && e.fim < lim) delete S.execs[id]; else if (l.length > 5) { e.iv = []; e.dbs = []; }
+    });
+    salvar(); render();
+    return `${plural(ok, 'e-mail de backup importado', 'e-mails de backup importados')}.` + (fora ? ` ${plural(fora, 'e-mail de outro assunto ignorado', 'e-mails de outros assuntos ignorados')}.` : '') + (vazios ? ` ${vazios} do Veeam sem formato reconhecido.` : '');
+  }
+
+  // ------------------------------------------------------------------ importação
+  const idArq = f => `${f.webkitRelativePath || f.caminho || f.name}|${f.size}|${f.lastModified}`;
+  const aviso = t => { $('msgImport').textContent = t; $('faixa').innerHTML = t ? `<div class="faixa">${esc(t)} <button class="link" id="btnAvisoOk">ok</button></div>` : ''; if ($('btnAvisoOk')) $('btnAvisoOk').onclick = () => aviso(''); };
+  const completo = b => { const r = analisar(b); return r.vms.length || Object.keys(r.det).length; };
+  async function importarArquivos(files, soNovos) {
+    const todos = [...files].filter(f => /\.(txt|eml|msg)$/i.test(f.name)), validos = soNovos ? todos.filter(f => !S.arquivos[idArq(f)]) : todos;
+    if (!todos.length) { aviso('Nenhum arquivo .msg, .eml ou .txt encontrado.'); return; }
+    if (!validos.length) { aviso(`Nenhum e-mail novo: os ${nf.format(todos.length)} arquivo(s) da pasta já tinham sido lidos.`); return; }
+    aviso(`Lendo ${nf.format(validos.length)} arquivo(s)…`);
+    const blocos = [], erros = [];
+    for (const f of validos) {
+      try {
+        const ler = /\.msg$/i.test(f.name) ? lerMsg : /\.eml$/i.test(f.name) ? lerEml : null;
+        if (ler) {
+          const u8 = new Uint8Array(await f.arrayBuffer()); let b = ler(u8);
+          if (ehVeeam(b) && !completo(b)) { const h = ler(u8, true); if (completo(h)) b = h; }   // o texto puro veio sem as tabelas: usa o HTML
+          blocos.push(b);
+        } else blocos.push(...blocosDeTexto(await lerArquivoTexto(f), f.name));
+        S.arquivos[idArq(f)] = hoje();
+      } catch (e) { erros.push(`${f.name} (${e.message})`); }
+    }
+    const lim = fmtData(new Date(Date.now() - 120 * 864e5)); Object.keys(S.arquivos).forEach(k => { if (S.arquivos[k] < lim) delete S.arquivos[k]; });
+    aviso(importarBlocos(blocos) + (erros.length ? ` Não lidos: ${erros.join('; ')}.` : ''));
+  }
+  // pasta: lembrada no navegador (IndexedDB); começa pela mesma do painel.html; "Atualizar" relê a pasta e as subpastas e importa só os novos
+  const idb = (modo, fn) => new Promise((ok, erro) => {
+    const r = indexedDB.open('monitorbd', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('k');
+    r.onerror = () => erro(r.error);
+    r.onsuccess = () => { const tx = r.result.transaction('k', modo), q = fn(tx.objectStore('k')); tx.oncomplete = () => ok(q && q.result); tx.onerror = () => erro(tx.error); };
+  });
+  const pastaGuardada = () => idb('readonly', s => s.get('pastaBackup')).then(h => h || idb('readonly', s => s.get('pasta'))).catch(() => null);
+  async function arquivosDaPasta(h, caminho = '') {
+    const r = [];
+    for await (const e of h.values()) {
+      if (e.kind === 'directory') r.push(...await arquivosDaPasta(e, caminho + e.name + '/'));
+      else if (/\.(txt|eml|msg)$/i.test(e.name)) { const f = await e.getFile(); f.caminho = caminho + e.name; r.push(f); }
+    }
+    return r;
+  }
+  async function lerPasta(trocar) {
+    if (!window.showDirectoryPicker) { $('dirIn').click(); return; }          // navegador sem suporte: escolhe a pasta a cada vez
+    try {
+      let h = trocar ? null : await pastaGuardada();
+      if (h && (await h.requestPermission({ mode: 'read' })) !== 'granted') h = null;
+      if (!h) { h = await window.showDirectoryPicker({ id: 'monitorbd', mode: 'read' }); await idb('readwrite', s => s.put(h, 'pastaBackup')).catch(() => {}); }
+      aviso(`Procurando e-mails em "${h.name}"…`);
+      await importarArquivos(await arquivosDaPasta(h), true);
+      mostrarPasta();
+    } catch (e) { if (e.name !== 'AbortError') { aviso('Não consegui abrir a pasta: ' + e.message + '. Use "escolher pasta" na aba Importar.'); irAba('importar'); } }
+  }
+  async function mostrarPasta() {
+    const h = await pastaGuardada();
+    $('nomePasta').innerHTML = h ? `Pasta: <b>${esc(h.name)}</b> · <button class="link" id="btnTrocaPasta">trocar pasta</button>` : '';
+    if ($('btnTrocaPasta')) $('btnTrocaPasta').onclick = () => lerPasta(true);
+  }
+  // arrastar uma pasta inteira para a tela
+  async function entradasArrastadas(items) {
+    const ler = e => new Promise(ok => {
+      if (e.isFile) e.file(f => { f.caminho = e.fullPath; ok([f]); }, () => ok([]));
+      else if (e.isDirectory) {
+        const rd = e.createReader(), tudo = [];
+        const lote = () => rd.readEntries(async es => { if (!es.length) { ok((await Promise.all(tudo.map(ler))).flat()); return; } tudo.push(...es); lote(); }, () => ok([]));
+        lote();
+      } else ok([]);
+    });
+    const es = [...items].map(i => i.webkitGetAsEntry && i.webkitGetAsEntry()).filter(Boolean);
+    return (await Promise.all(es.map(ler))).flat();
+  }
+
+  // ------------------------------------------------------------------ tela
+  const abertos = new Set();
+  const COR = ['ok', 'atraso', 'parcial', 'falha'], NOME = ['OK', 'com aviso ou atraso', 'parte dos bancos falhou', 'todos os bancos falharam'];
+  const SEM = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+  function linhaTempo(e) {
+    const dias = {}, seg0 = t => { const d = D(t); return new Date(d.getFullYear(), d.getMonth(), d.getDate()) / 1000; };
+    e.iv.forEach(i => { for (let a = i[0]; a < i[1];) { const z0 = seg0(a), z = Math.min(i[1], z0 + 86400); (dias[z0] = dias[z0] || []).push([a - z0, z - z0, i]); a = z; } });
+    return `<div class="tl">${Object.entries(dias).sort((a, b) => a[0] - b[0]).map(([d, l]) => `<span class="d">${SEM[D(+d).getDay()]} ${ddmm(+d)}</span><div class="t">${l.map(([a, z, i]) =>
+      `<i class="${COR[i[4]]}" style="left:${(a / 864).toFixed(2)}%;width:${((z - a) / 864).toFixed(2)}%" title="${quando(i[0])} a ${hhmm(i[1])}: ${NOME[i[4]]}${i[2] ? ` (${i[2]} de ${i[2] + i[3]} bancos)` : ''} · lido ${esc(i[5])}"></i>`).join('')}</div>`).join('')}
+      <span></span><div class="eixo"><span>0h</span><span>6h</span><span>12h</span><span>18h</span><span>24h</span></div></div>
+      <div class="leg2">${COR.map((c, i) => `<span><i class="${c}"></i>${NOME[i]}</span>`).join('')}</div>`;
+  }
+  function periodos(e) {
+    const l = []; let p = null;
+    e.iv.forEach(i => { if (!i[2]) { p = null; return; } if (!p) l.push(p = { a: i[0], z: i[1], max: 0, n: 0 }); p.z = i[1]; p.n++; p.max = Math.max(p.max, i[2]); });
+    return l;
+  }
+  function detalheHtml(e) {
+    const ps = periodos(e), vivos = e.dbs.filter(d => !d.excl).sort((a, b) => (a.ult || 0) - (b.ult || 0) || a.n.localeCompare(b.n)), ex = e.dbs.filter(d => d.excl);
+    const fatos = [['Início da sessão', quando(e.ini)], ['Intervalo', e.intervalo], ['Ciclos com falha', e.ciclos ? `${e.falhos} de ${e.ciclos}` : ''], ['SLA', e.sla], ['Maior atraso', e.atrasoMax], ['Dados lidos', e.lido]].filter(f => f[1] && f[1] !== '—');
+    return `<div class="fatos">${fatos.map(([t, v]) => `<span>${t}: <b>${esc(v)}</b></span>`).join('')}</div>
+      <h4>O que aconteceu e o que fazer</h4>${e.causas.length ? `<ul class="extras" style="border:0;margin:0;padding:0">${e.causas.map(c => `<li>${ic(c.sev)}<span><b>${esc(c.tit)}</b> · ${plural(c.n, 'vez', 'vezes')}${c.pri ? c.pri === c.ult ? ` · ${quando(c.pri)}` : ` · de ${quando(c.pri)} a ${quando(c.ult)}` : ''}${
+        c.dbs.length ? ` · ${c.dbs.length > 4 ? `<span title="${esc(c.dbs.join(', '))}">${c.dbs.length} bancos</span>` : esc(c.dbs.join(', '))}` : ''}<br>O que fazer: ${esc(c.acao)}</span></li>`).join('')}</ul>` : 'O e-mail não traz a mensagem de erro.'}
+      ${e.iv.length ? `<h4>Linha do tempo</h4>${linhaTempo(e)}` : ''}
+      ${ps.length ? `<h4>Períodos com falha</h4><ul style="margin:0;padding-left:18px">${ps.map(p => `<li>${quando(p.a)} até ${quando(p.z)} · <b>${duracao(p.z - p.a)}</b> · ${p.n > 1 ? 'até ' : ''}${plural(p.max, 'banco', 'bancos')}</li>`).join('')}</ul>` : ''}
+      ${vivos.length ? `<h4>Bancos (${vivos.length})</h4><div class="rolar"><table><thead><tr><th>Banco</th><th class="n">Último backup de log bom</th><th class="n">Sucesso</th><th class="n">Aviso</th><th class="n">Erro</th><th class="n">Lido</th></tr></thead><tbody>${vivos.map(d =>
+        `<tr><td>${esc(d.n)}</td><td class="n">${d.ult ? `${quando(d.ult)}${d.ult < e.ate ? ` <small>(${duracao(e.ate - d.ult)})</small>` : ''}` : 'nenhum neste e-mail'}</td><td class="n">${nf.format(d.s)}</td><td class="n">${nf.format(d.w)}</td><td class="n">${nf.format(d.e)}</td><td class="n">${esc(d.lido)}</td></tr>`).join('')}</tbody></table></div>` : ''}
+      ${ex.length ? `<div style="margin-top:8px">Excluídos do job (${ex.length}): ${esc(ex.map(d => d.n).join(', '))}. Confirme se é proposital.</div>` : ''}`;
+  }
+  const fonteHtml = e => `<div class="mail"><div class="cab"><span>Assunto: <b>${esc(e.assunto)}</b></span>${e.de ? `<span>De: <b>${esc(e.de)}</b></span>` : ''}<span>Recebido: <b>${quando(e.fim)}</b></span></div>
+    ${e.causas.length ? `<table><thead><tr><th>Mensagem original (um exemplo de cada)</th></tr></thead><tbody>${e.causas.map(c => `<tr><td style="word-break:break-word">${esc(c.ex)}${c.ex.length >= 420 ? '…' : ''}</td></tr>`).join('')}</tbody></table>` : '<div class="msg">O e-mail não traz mensagens de erro.</div>'}</div>`;
+
+  const casa = e => { const b = (S.cfg.busca || '').toLowerCase(); return !b || [e.srv, e.job, ...e.dbs.map(d => d.n)].some(x => String(x).toLowerCase().includes(b)); };
+  function linhaHtml(e) {
+    const k = chaveJob(e), det = abertos.has('d|' + k), fon = abertos.has('f|' + k), p = e.total ? e.fora / e.total * 100 : 0;
+    const c1 = e.causas[0], resto = e.causas.slice(1).filter(c => c.sev === 'crit');
+    const bancos = e.fora == null || !e.total ? `<div class="cel vazia" data-l="Bancos sem backup"><div class="p">—</div><small>o e-mail não informa</small></div>`
+      : `<div class="cel" data-l="${e.log ? 'Bancos' : 'Itens'} sem backup"><div class="p">${e.fora} de ${e.total}</div><div class="medidor ${e.fora ? 'crit' : ''}"><div style="width:${p.toFixed(1)}%"></div></div><small>${e.log ? 'bancos sem backup de log' : 'itens não processados'}</small></div>`;
+    const bom = !e.iv.length ? `<div class="cel vazia" data-l="Último ciclo bom"><div class="p">—</div><small>o e-mail não informa</small></div>`
+      : `<div class="cel" data-l="Último ciclo bom" style="text-align:center" title="Horas contadas até o último ciclo do e-mail (${quando(e.ate)})"><div style="font-weight:650;font-size:14px">${e.bom ? quando(e.bom) : 'nenhum'}</div><small>${!e.fora ? (e.rec ? 'recuperou' : 'em dia') : e.bom ? `há ${duracao(e.ate - e.bom)} sem backup` : 'nenhum neste e-mail'}</small></div>`;
+    return `<div class="al ${e.sit}" data-k="${esc(k)}">${ic(e.sit)}
+      <div class="onde"><span class="srv"><b>${esc(e.srv)}</b></span><span class="obj">${e.log ? 'Backup de log' : 'Backup'} · e-mail de ${quando(e.fim)}</span><span class="motivo">${esc(e.job)}</span></div>
+      ${bancos}${bom}
+      <div class="causa" data-l="Causa">${c1 ? `<b>${esc(c1.tit)}</b>${resto.length ? `<small>também: ${esc(resto.map(c => c.tit.charAt(0).toLowerCase() + c.tit.slice(1)).join('; '))}</small>` : ''}` : e.sit === 'ok' ? 'Sem erros' : 'Não informada no e-mail'}</div>
+      <div class="c"><button class="fonte-btn${fon ? ' on' : ''}" data-abre="${esc('f|' + k)}" aria-expanded="${fon}">fonte ${fon ? '▴' : '▾'}</button></div>
+      <button class="link det-btn" data-abre="${esc('d|' + k)}" aria-expanded="${det}">${det ? 'fechar ▴' : 'detalhe ▾'}</button>
+      ${fon ? `<div class="abre">${fonteHtml(e)}</div>` : ''}${det ? `<div class="abre">${detalheHtml(e)}</div>` : ''}</div>`;
+  }
+  function render() {
+    const todas = Object.values(S.execs).sort((a, b) => b.fim - a.fim), atuais = [], visto = new Set();
+    todas.forEach(e => { const k = chaveJob(e); if (!visto.has(k)) { visto.add(k); atuais.push(e); } });
+    $('meta').textContent = todas.length ? `${plural(todas.length, 'relatório', 'relatórios')} do Veeam · mais recente de ${quando(todas[0].fim)}` : 'Nenhum e-mail importado';
+    document.querySelectorAll('#fSit button').forEach(b => b.classList.toggle('on', b.dataset.v === S.cfg.sit));
+    if (document.activeElement !== $('fBusca')) $('fBusca').value = S.cfg.busca;
+    const busca = atuais.filter(casa), crit = busca.filter(e => e.sit === 'crit');
+    document.querySelectorAll('#abas button').forEach(b => { b.classList.toggle('on', b.dataset.aba === S.cfg.aba); if (b.dataset.aba === 'resumo') b.innerHTML = 'Resumo' + (crit.length ? ` <span class="cont">${crit.length}</span>` : ''); });
+    document.querySelectorAll('section[data-aba]').forEach(s => s.classList.toggle('on', s.dataset.aba === S.cfg.aba));
+
+    const horas = e => e.iv.length ? e.ate - (e.bom || e.iv[0][0]) : 0, pior = [...crit].sort((a, b) => horas(b) - horas(a))[0], dbs = crit.filter(e => e.log).reduce((s, e) => s + (e.fora || 0), 0);
+    const num = (v, r, i) => `<div class="num"><div class="v">${i ? ic(i) : ''}${v}</div><div class="r">${r}</div></div>`;
+    $('resumo').innerHTML = num(crit.length, crit.length === 1 ? 'job falhando' : 'jobs falhando', crit.length ? 'crit' : 'ok')
+      + num(nf.format(dbs), dbs === 1 ? 'banco sem backup de log' : 'bancos sem backup de log', dbs ? 'crit' : 'ok')
+      + num(pior && horas(pior) ? duracao(horas(pior)) : '—', pior && horas(pior) ? `maior tempo sem backup de log<br>${esc(pior.srv)}, até ${quando(pior.ate)}` : 'maior tempo sem backup de log')
+      + num(busca.filter(e => e.sit === 'warn').length, 'em atenção', busca.some(e => e.sit === 'warn') ? 'warn' : '');
+
+    const ord = { crit: 0, warn: 1, ok: 2 }, lst = busca.filter(e => !S.cfg.sit || e.sit === S.cfg.sit).sort((a, b) => ord[a.sit] - ord[b.sit] || horas(b) - horas(a) || a.srv.localeCompare(b.srv));
+    $('lista').innerHTML = lst.length ? `<div class="alertas"><div class="al-cab"><span></span><span>Servidor / job</span><span class="c">Sem backup</span><span class="c">Último ciclo bom</span><span>Causa</span><span class="c">E-mail</span><span></span></div>${lst.map(linhaHtml).join('')}</div>`
+      : `<div class="vazio">${todas.length ? 'Nada para o filtro atual.' : 'Importe os e-mails de backup: use "Atualizar da pasta" ou arraste os arquivos para esta tela.'}</div>`;
+
+    // dia a dia
+    const hist = todas.filter(casa), dias = [...new Set(hist.flatMap(e => Object.keys(e.dias)))].sort().slice(-14), mapa = {};
+    [...hist].reverse().forEach(e => { const m = mapa[chaveJob(e)] || (mapa[chaveJob(e)] = { e, d: {} }); m.e = e; Object.entries(e.dias).forEach(([d, v]) => { const a = m.d[d]; m.d[d] = a ? a.map((x, i) => x + v[i]) : v; }); });
+    const cab = d => { const x = new Date(d + 'T12:00:00'); return `${SEM[x.getDay()]}<br>${pad(x.getDate())}/${pad(x.getMonth() + 1)}`; };
+    $('matriz').innerHTML = dias.length ? `<table class="matriz"><thead><tr><th>Servidor</th>${dias.map(d => `<th>${cab(d)}</th>`).join('')}</tr></thead><tbody>${Object.values(mapa).sort((a, b) => a.e.srv.localeCompare(b.e.srv)).map(m =>
+      `<tr><td><b>${esc(m.e.srv)}</b><br><small>${m.e.log ? 'log' : 'backup'} · ${esc(m.e.job)}</small></td>${dias.map(d => { const v = m.d[d]; return `<td>${!v ? '<small>—</small>' : `<span title="${v[1]} de ${v[0]} ciclo(s) com falha${v[2] ? `, ${v[2]} com aviso` : ''}">${ic(v[1] ? 'crit' : v[2] ? 'warn' : 'ok')}</span><small>${v[1] ? `${v[1]} de ${v[0]}` : v[2] ? 'aviso' : 'ok'}</small>`}</td>`; }).join('')}</tr>`).join('')}</tbody></table>`
+      : '<div class="vazio">Nenhum e-mail importado.</div>';
+    $('emails').innerHTML = hist.length ? `<div class="rolar-x"><table><thead><tr><th></th><th class="n">Recebido</th><th>Servidor</th><th>Assunto</th><th class="n">Ciclos com falha</th><th>Causa</th><th></th></tr></thead><tbody>${hist.slice(0, 200).map(e =>
+      `<tr><td>${ic(e.sit)}</td><td class="n">${quando(e.fim)}</td><td><b>${esc(e.srv)}</b></td><td><small>${esc(e.assunto)}</small></td><td class="n">${e.ciclos ? `${e.falhos} de ${e.ciclos}` : '—'}</td><td>${esc(e.causas[0] ? e.causas[0].tit : '—')}</td><td><button class="link" data-rem="${esc(chaveJob(e) + '|' + (e.ini || e.fim))}">remover</button></td></tr>`).join('')}</tbody></table></div>`
+      : '<div class="vazio">Nenhum e-mail importado.</div>';
+  }
+
+  // ------------------------------------------------------------------ ações
+  const alterna = k => { abertos.has(k) ? abertos.delete(k) : abertos.add(k); render(); };
+  const irAba = a => { S.cfg.aba = a; salvar(); render(); };
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-abre]'), r = e.target.closest('[data-rem]');
+    if (b) { alterna(b.dataset.abre); return; }
+    if (r) { delete S.execs[r.dataset.rem]; S.arquivos = {}; salvar(); render(); return; }
+    if (e.target.closest('button, a, input, label, summary, .abre')) return;
+    const l = e.target.closest('.al[data-k]'); if (l) alterna('d|' + l.dataset.k);
+  });
+  $('fSit').querySelectorAll('button').forEach(b => b.onclick = () => { S.cfg.sit = b.dataset.v; salvar(); render(); });
+  $('abas').querySelectorAll('button').forEach(b => b.onclick = () => irAba(b.dataset.aba));
+  let tB; $('fBusca').oninput = e => { clearTimeout(tB); tB = setTimeout(() => { S.cfg.busca = e.target.value.trim(); salvar(); render(); }, 200); };
+  $('fileIn').onchange = async e => { const l = [...e.target.files]; e.target.value = ''; importarArquivos(l); };
+  $('dirIn').onchange = async e => { const l = [...e.target.files]; e.target.value = ''; importarArquivos(l, true); };
+  $('btnPasta').onclick = $('btnPasta2').onclick = () => lerPasta(false);
+  addEventListener('dragover', e => e.preventDefault());
+  addEventListener('drop', async e => {
+    e.preventDefault(); const itens = [...e.dataTransfer.items], arqs = [...e.dataTransfer.files];
+    if (itens.some(i => i.webkitGetAsEntry && (i.webkitGetAsEntry() || {}).isDirectory)) importarArquivos(await entradasArrastadas(itens), true); else if (arqs.length) importarArquivos(arqs);
+  });
+  $('btnColar').onclick = () => { const t = $('txtColado').value; if (!t.trim()) return; aviso(importarBlocos(blocosDeTexto(t, null, $('assuntoColado').value.trim()))); $('txtColado').value = ''; };
+  $('btnExport').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(S)], { type: 'application/json' })); a.download = `falhas-de-backup-${hoje()}.json`; a.click(); };
+  $('fileBkp').onchange = e => { const f = e.target.files[0]; if (!f) return; f.text().then(t => { try { const x = JSON.parse(t); if (!x.execs) throw 0; S = Object.assign(novo(), x); salvar(); render(); alert('Dados restaurados.'); } catch (_) { alert('Arquivo inválido.'); } }); };
+  $('btnZerar').onclick = () => { if (confirm('Apagar todos os dados de backup guardados neste navegador?')) { S = novo(); salvar(); render(); } };
+
+  // primeira abertura: carrega o e-mail de exemplo (exemplo-backup.js), se existir
+  if (!S) { S = novo(); if (Array.isArray(window.EXEMPLO_BACKUP)) importarBlocos(window.EXEMPLO_BACKUP.flatMap(e => blocosDeTexto(e.texto, e.nome))); }
+  mostrarPasta(); render();
+})();
+</script>
+</body>
+</html>

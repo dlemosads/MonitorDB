@@ -52,10 +52,19 @@ O painel gera o script já com o nome do servidor. Rode no SSMS (resultado em Gr
 Os scripts só leem views de sistema e `msdb.dbo.backupset`: não criam nem alteram nada.
 Precisam da permissão VIEW SERVER STATE e de leitura no msdb.
 
+## Falhas de backup (backup.html)
+Segunda página, com menu no topo das duas. Lê os e-mails do Veeam (`[Failed]`, `[Warning]`, `[Success]`) em .msg, .eml ou .txt.
+Pode usar a mesma pasta do painel: cada página importa só o que é dela.
+- **Resumo:** por servidor, bancos sem backup, último ciclo bom, causa, **fonte** (mensagem original) e **detalhe** (o que fazer, linha do tempo, períodos com falha, bancos).
+- **Histórico:** servidor x dia e a lista de e-mails recebidos (90 dias).
+- A situação é a do último e-mail: se o Veeam só avisa quando falha, a recuperação não aparece.
+- Formato testado com e-mail real: backup de log do SQL Server. As regras estão na aba Importar.
+
 ## Regras dos alertas
 Estão no rodapé da seção "Importar e-mails" do painel.
 
 ## Arquivos
 - `painel.html` — o painel · `exemplo-dados.js` + `exemplos\` — e-mails de exemplo (pode apagar)
+- `backup.html` — falhas de backup · `exemplo-backup.js` — e-mail de exemplo (pode apagar)
 - `versoes-anteriores\painel-coleta.html`, `coleta-dba.sql` — versão com coleta via SQL
 - `scripts\`, `dashboard\`, `config\`, `executar.bat` — versão automatizada via PowerShell (para o futuro)
