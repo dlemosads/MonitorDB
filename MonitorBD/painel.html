@@ -78,21 +78,24 @@ section[data-aba] { display: none; } section[data-aba].on { display: block; }
 
 /* linha de alerta: compacta, com "detalhes" para abrir */
 .al .det-btn { white-space: nowrap; }
-.alertas .al, .al-cab { display: grid; grid-template-columns: 22px minmax(210px, 1.35fr) minmax(130px, 1fr) 76px minmax(130px, 1fr) 72px 84px; gap: 16px; align-items: center; padding: 10px 14px; }
-.al-cab { font-size: 11px; font-weight: 600; color: var(--ink-2); border-bottom: 1px solid var(--grid); padding-top: 7px; padding-bottom: 7px; }
+.alertas .al, .al-cab { display: grid; grid-template-columns: 22px minmax(210px, 1.35fr) minmax(130px, 1fr) 92px minmax(130px, 1fr) 72px 84px; gap: 16px; align-items: center; padding: 10px 14px; }
+.al-cab { font-size: 15px; font-weight: 600; color: var(--ink-2); border-bottom: 1px solid var(--grid); padding-top: 7px; padding-bottom: 7px; }
 .al-cab .c, .al .c { text-align: center; }
 .al .abre { grid-column: 2 / -1; font-size: 12px; color: var(--ink-2); cursor: auto; border-top: 1px dashed var(--grid); padding-top: 8px; min-width: 0; }
 .al .motivo { display: block; font-size: 12px; color: var(--ink-2); margin-top: 2px; }
 /* barra de ocupação (banco e disco) */
-.cel { min-width: 0; } .cel .p { font-weight: 650; font-size: 14px; font-variant-numeric: tabular-nums; text-align: center; line-height: 1.3; }
-.cel small { display: block; font-size: 11px; color: var(--ink-2); text-align: center; margin-top: 3px; overflow: hidden; text-overflow: ellipsis; }
-.medidor { height: 14px; background: var(--trilho); border-radius: 4px; overflow: hidden; }
+/* alturas fixas: número 18 + barra 14 + legenda 18 = 50px, para as barras e o ícone ficarem sempre na mesma linha */
+.cel { min-width: 0; } .cel .p { font-weight: 650; font-size: 14px; font-variant-numeric: tabular-nums; text-align: center; height: 18px; line-height: 18px; }
+.cel.vazia .p { height: 32px; padding-top: 18px; line-height: 14px; }
+.cel small, .al .c small { display: block; font-size: 11px; color: var(--ink-2); text-align: center; height: 18px; line-height: 20px; white-space: nowrap; }
+.cel small { overflow: hidden; text-overflow: ellipsis; }
+.medidor { height: 14px; background: var(--trilho); box-shadow: inset 0 0 0 1px var(--border); border-radius: 4px; overflow: hidden; }
 .medidor div { height: 100%; background: var(--bar); border-radius: 0 4px 4px 0; }
 .medidor.warn div { background: var(--warn); } .medidor.crit div { background: var(--crit); }
 /* autogrowth: sim / não / sem informação */
-.ag { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 6px; font-size: 16px; font-weight: 700; line-height: 1; color: #fff; }
+.ag { display: grid; place-items: center; width: 22px; height: 22px; margin: 14px auto -4px; border-radius: 6px; font-size: 14px; font-weight: 700; line-height: 1; color: #fff; }
 .ag.sim { background: var(--good); } .ag.nao { background: var(--crit); } .ag.info { background: #f18a59; color: #0b0b0b; }
-.al .c small { display: block; font-size: 11px; color: var(--ink-2); margin-top: 3px; line-height: 1.25; }
+
 .fonte-btn { border: 1px solid var(--border); border-radius: 6px; background: var(--page); padding: 4px 9px; font-size: 12px; cursor: pointer; white-space: nowrap; }
 .fonte-btn:hover, .fonte-btn.on { border-color: var(--bar); color: var(--bar); }
 /* "fonte": de qual e-mail veio a informação */
@@ -1246,7 +1249,7 @@ ORDER BY d.name;
       emPct: junta(linhasDe('autogrowthPct').filter(r => /^enable/i.test(r.status || '')), r => chave(r.srv, r.db))
     };
   }
-  const celVazia = (l, txt, dica) => `<div class="cel" data-l="${l}" title="${esc(dica || '')}"><div class="p">—</div><small>${esc(txt)}</small></div>`;
+  const celVazia = (l, txt, dica) => `<div class="cel vazia" data-l="${l}" title="${esc(dica || '')}"><div class="p">—</div><small>${esc(txt)}</small></div>`;
   const celBarra = (l, pct, nivel, txt, dica) => `<div class="cel" data-l="${l}" title="${esc(dica || txt)}"><div class="p">${pctTxt(pct)}</div>
     <div class="medidor ${nivel}"><div style="width:${Math.max(0, Math.min(100, pct)).toFixed(1)}%"></div></div><small>${esc(txt)}</small></div>`;
   const celAuto = (est, txt, dica) => `<div class="c" data-l="Autogrowth" title="${esc(dica)}"><span class="ag ${est}" role="img" aria-label="${esc(dica)}">${{ sim: '✓', nao: '✕', info: '–' }[est]}</span><small>${esc(txt)}</small></div>`;
