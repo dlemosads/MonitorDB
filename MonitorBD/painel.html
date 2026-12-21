@@ -78,7 +78,7 @@ section[data-aba] { display: none; } section[data-aba].on { display: block; }
 
 /* linha de alerta: compacta, com "detalhes" para abrir */
 .al .det-btn { white-space: nowrap; }
-.alertas .al, .al-cab { display: grid; grid-template-columns: 22px minmax(210px, 1.35fr) minmax(130px, 1fr) 92px minmax(130px, 1fr) 72px 84px; gap: 16px; align-items: center; padding: 10px 14px; }
+.alertas .al, .al-cab { display: grid; grid-template-columns: 22px minmax(210px, 1.35fr) minmax(130px, 1fr) 116px minmax(130px, 1fr) 72px 84px; gap: 16px; align-items: center; padding: 10px 14px; }
 .al-cab { font-size: 15px; font-weight: 600; color: var(--ink-2); border-bottom: 1px solid var(--grid); padding-top: 7px; padding-bottom: 7px; }
 .al-cab .c, .al .c { text-align: center; }
 .al .abre { grid-column: 2 / -1; font-size: 12px; color: var(--ink-2); cursor: auto; border-top: 1px dashed var(--grid); padding-top: 8px; min-width: 0; }
@@ -99,7 +99,7 @@ section[data-aba] { display: none; } section[data-aba].on { display: block; }
 .fonte-btn { border: 1px solid var(--border); border-radius: 6px; background: var(--page); padding: 4px 9px; font-size: 12px; cursor: pointer; white-space: nowrap; }
 .fonte-btn:hover, .fonte-btn.on { border-color: var(--bar); color: var(--bar); }
 /* "fonte": de qual e-mail veio a informação */
-.mail { border: 1px solid var(--border); border-radius: 8px; background: var(--page); padding: 9px 12px; margin-bottom: 8px; overflow-x: auto; }
+.mail { border: 1px solid var(--border); border-radius: 8px; background: var(--page); padding: 9px 12px; margin-bottom: 8px; overflow: auto; max-height: 340px; }
 .mail .cab { display: flex; flex-wrap: wrap; gap: 2px 18px; margin-bottom: 6px; } .mail .cab b { color: var(--ink); font-weight: 600; word-break: break-all; }
 .mail table { width: auto; border: 0; background: none; border-radius: 0; font-size: 12px; color: var(--ink); } .mail th, .mail td { padding: 3px 18px 3px 0; }
 .mail tr:last-child td { border-bottom: 0; }
@@ -463,7 +463,7 @@ textarea { width: 100%; height: 120px; border: 1px solid var(--border); border-r
     const n = (...ns) => numero(g(...ns));
     const srv = g('SERVERNAME', 'SERVER.NAME', 'SERVIDOR'), db = g('DATABASE.NAME', 'DBNAME', 'BANCO');
     switch (tipo) {
-      case 'coletaAg': return { srv, db, quando: g('DATA_COLETA'), arquivo: g('ARQUIVO'), tipoArq: g('TIPO_ARQUIVO'), vol: g('VOLUME'), tam: n('TAMANHO_MB'),
+      case 'coletaAg': return { srv, db, quando: g('DATA_COLETA'), arquivo: g('ARQUIVO'), tipoArq: g('TIPO_ARQUIVO'), fg: n('FILEGROUP_ID'), ro: /^SIM$/i.test(g('SOMENTE_LEITURA')), vol: g('VOLUME'), tam: n('TAMANHO_MB'),
         cTipo: g('CRESCIMENTO_TIPO').toUpperCase(), cVal: n('CRESCIMENTO_VALOR'), prox: n('PROXIMO_INCREMENTO_MB'), limite: n('LIMITE_MB'),
         dTot: n('DISCO_TOTAL_MB'), dLivre: n('DISCO_LIVRE_MB') };
       case 'coletaExtra': return { srv, db, quando: g('DATA_COLETA'), estado: g('ESTADO'), recovery: g('RECOVERY'), reuse: g('LOG_REUSE_WAIT'),
@@ -871,16 +871,32 @@ textarea { width: 100%; height: 120px; border: 1px solid var(--border); border-r
   // ------------------------------------------------------------------ regras das consultas do painel
   const quandoDt = s => { if (!s) return null; const d = new Date(String(s).trim().replace(' ', 'T')); return isNaN(d) ? null : d; };
   const fmtHoras = h => h >= 48 ? `${nf.format(Math.floor(h / 24))} dias` : `${nf.format(Math.floor(h))} h`;
+  // O SQL Server grava em qualquer arquivo do mesmo filegroup: basta UM que cresça. Situação de cada grupo:
+  // ok = algum cresce (ou é somente leitura) · nao = nenhum cresce · talvez = resultado antigo, sem a coluna filegroup_id
+  const grupoArq = r => chave(r.srv, r.db) + '|' + (/^LOG/i.test(r.tipoArq) ? 'log' : r.fg == null ? '?' : r.fg);
+  const podeCrescer = r => r.cTipo !== 'DESLIGADO' && !(r.limite > 0 && r.tam >= r.limite);
+  function situacaoGrupos(rows) {
+    const m = new Map(), res = new Map();
+    rows.forEach(r => { const k = grupoArq(r); if (!m.has(k)) m.set(k, []); m.get(k).push(r); });
+    m.forEach((l, k) => {
+      const vivos = l.filter(r => !r.ro), n = vivos.filter(podeCrescer).length;
+      res.set(k, !vivos.length || n === vivos.length ? 'ok' : !n ? 'nao' : k.endsWith('|?') ? 'talvez' : 'ok');
+    });
+    return res;
+  }
   function problemasArquivos(rows, ocup = {}, logPct = {}) {
-    const out = [];
+    const out = [], grupos = situacaoGrupos(linhasDe('coletaAg'));   // sem o filtro de busca: o grupo precisa estar inteiro
     rows.forEach(r => {
       const log = /^LOG/i.test(r.tipoArq), uso = log ? logPct[chave(r.srv, r.db)] : ocup[chave(r.srv, r.db)];
       const push = p => out.push({ r, p });
-      if (r.cTipo === 'DESLIGADO') {
+      const sit = grupos.get(grupoArq(r));
+      if (r.cTipo === 'DESLIGADO' && !r.ro && sit !== 'ok') {
         const cheio = uso != null && (log ? uso >= 70 : uso >= 95);
         push({ cod: 'off', sev: cheio ? 'crit' : 'warn', ordem: 20, titulo: `Autogrowth desligado (${log ? 'log' : 'dados'})`,
           det: `${gb(r.tam)}` + (uso != null ? ` · ${log ? 'log' : 'banco'} ${pctTxt(uso)} usado` : ''),
-          acao: 'Quando o arquivo encher, o banco para de gravar: ligar o autogrowth (em MB) ou acompanhar o espaço de perto.' });
+          acao: sit === 'talvez' ? 'Há outros arquivos que crescem, mas falta saber se são do mesmo filegroup: rodar de novo o Script de autogrowth deste servidor.'
+            : log ? 'Nenhum arquivo de log cresce. Quando encher, o banco para de gravar: ligar o autogrowth (em MB) ou acompanhar o espaço de perto.'
+            : 'Nenhum arquivo deste filegroup cresce. Quando encher, o banco para de gravar nele: ligar o autogrowth (em MB) em um dos arquivos ou acompanhar o espaço de perto.' });
       }
       if (r.cTipo === 'PERCENT')
         push({ cod: 'pct', sev: 'warn', ordem: 90, titulo: `Autogrowth em % (${nf.format(r.cVal || 0)}%)`, det: `próximo crescimento ${gb(r.prox)}`, acao: 'Trocar para crescimento fixo em MB.' });
@@ -956,6 +972,8 @@ SELECT
     CONVERT(varchar(19), GETDATE(), 126)                            AS data_coleta,
     mf.name                                                         AS arquivo,
     CASE mf.type WHEN 1 THEN 'LOG' ELSE 'DADOS' END                 AS tipo_arquivo,
+    mf.data_space_id                                                AS filegroup_id,   -- 1 = PRIMARY, 0 = log
+    CASE WHEN mf.is_read_only = 1 OR d.is_read_only = 1 THEN 'SIM' ELSE 'NAO' END AS somente_leitura,
     vs.volume_mount_point                                           AS volume,
     CAST(mf.size / 128.0 AS decimal(18,0))                          AS tamanho_mb,
     CASE WHEN mf.growth = 0 THEN 'DESLIGADO'
@@ -1270,7 +1288,12 @@ ORDER BY d.name;
       : celVazia('Banco', 'sem e-mail de ocupação');
     // autogrowth
     const off = arqs.filter(r => r.cTipo === 'DESLIGADO'), pct = arqs.some(r => r.cTipo === 'PERCENT');
-    const auto = off.length ? celAuto('nao', off.length === arqs.length ? 'não' : `não em ${off.length} de ${arqs.length}`, `Autogrowth desligado em ${off.length} de ${arqs.length} arquivo(s): ${off.map(r => r.arquivo).join(', ')}`)
+    const grupos = situacaoGrupos(arqs), sits = [...grupos.values()], resumoOff = `${off.length} de ${arqs.length} desligados`;
+    const nomeGrupo = g => { const x = g.split('|').pop(); return x === 'log' ? 'log' : x === '?' ? 'dados' : x === '1' ? 'filegroup PRIMARY' : `filegroup ${x}`; };
+    const travados = [...grupos].filter(([, s]) => s === 'nao').map(([g]) => nomeGrupo(g));
+    const auto = travados.length ? celAuto('nao', !off.length ? 'no limite' : off.length === arqs.length ? 'não' : resumoOff, `${resumoOff}. Nenhum arquivo consegue crescer em: ${travados.join(', ')}`)
+      : sits.includes('talvez') ? celAuto('info', resumoOff, `${resumoOff}. Falta saber o filegroup de cada arquivo: rode de novo o Script de autogrowth deste servidor`)
+      : off.length ? celAuto('sim', 'parcial', `${resumoOff}, mas todo filegroup que recebe gravação tem pelo menos um arquivo que cresce`)
       : arqs.length ? celAuto('sim', pct ? 'sim, em %' : 'sim', `Autogrowth ligado nos ${arqs.length} arquivo(s)` + (pct ? ' (há arquivo crescendo em %)' : ''))
       : idx.emPct.has(k) ? celAuto('sim', 'sim, em %', 'Autogrowth ligado em %, segundo o e-mail [database]-[autogrowth]')
       : celAuto('info', 'sem info', 'Sem informação: clique na linha e rode o Script de autogrowth deste servidor');
@@ -1294,7 +1317,7 @@ ORDER BY d.name;
     tbGrowth: [['SCHEMA', 'schema'], ['TABLE.NAME', 'tabela'], ['ROWS(GROWTH)', 'linhas'], ['RESERVED(GROWTH.MB)', 'mb']],
     autogrowth: [['LOGICAL.NAME', 'arquivo'], ['SEGMENT.NAME', 'seg']],
     autogrowthPct: [['LOGICAL.FILENAME', 'arquivo'], ['AUTOGROWTH(%)', 'status']],
-    coletaAg: [['arquivo', 'arquivo'], ['tipo', 'tipoArq'], ['volume', 'vol'], ['tamanho_mb', 'tam'], ['crescimento', 'cTipo'], ['valor', 'cVal'], ['limite_mb', 'limite'], ['disco_livre_mb', 'dLivre']],
+    coletaAg: [['arquivo', 'arquivo'], ['tipo', 'tipoArq'], ['filegroup', 'fg'], ['volume', 'vol'], ['tamanho_mb', 'tam'], ['crescimento', 'cTipo'], ['valor', 'cVal'], ['limite_mb', 'limite'], ['disco_livre_mb', 'dLivre']],
     coletaExtra: [['estado', 'estado'], ['recovery', 'recovery'], ['log_reuse_wait', 'reuse'], ['ag', 'agPapel'], ['ultimo_full', 'full'], ['ultimo_log', 'log']]
   };
   function fontesHtml(a, volK) {
@@ -1304,10 +1327,10 @@ ORDER BY d.name;
     Object.entries(S.snap).forEach(([gk, g]) => junta(g, linhasDoDia(gk, g)));
     Object.values(S.cresc).forEach(g => { const d = Object.keys(g.dias).filter(x => x <= diaVista).sort().pop(); junta(g, d ? { d, rows: g.dias[d] } : null); });
     const val = v => v == null || v === '' ? '—' : typeof v === 'number' ? nf.format(v) : v;
-    return blocos.length ? blocos.map(({ g, d, rows }) => { const cols = COLS_FONTE[g.tipo], bd = ehVol && g.tipo === 'coletaAg';
+    return blocos.length ? blocos.map(({ g, d, rows }) => { const cols = COLS_FONTE[g.tipo], max = g.tipo === 'coletaAg' ? 300 : 8, bd = ehVol && g.tipo === 'coletaAg';
       return `<div class="mail"><div class="cab"><span>${/^coleta/.test(g.tipo) ? 'Consulta SQL' : 'Assunto'}: <b>${esc(g.assunto)}</b></span><span>Data: <b>${dataBR(d)}</b></span><span>${esc(TIPOS[g.tipo])}</span></div>
-        <table><thead><tr>${bd ? '<th>banco</th>' : ''}${cols.map(([t]) => `<th>${esc(t)}</th>`).join('')}</tr></thead><tbody>${rows.slice(0, 8).map(r =>
-          `<tr>${bd ? `<td>${esc(r.db)}</td>` : ''}${cols.map(([, c]) => `<td>${esc(val(r[c]))}</td>`).join('')}</tr>`).join('')}</tbody></table>${rows.length > 8 ? `<div class="msg">+${rows.length - 8} linha(s)</div>` : ''}</div>`; }).join('')
+        <table><thead><tr>${bd ? '<th>banco</th>' : ''}${cols.map(([t]) => `<th>${esc(t)}</th>`).join('')}</tr></thead><tbody>${rows.slice(0, max).map(r =>
+          `<tr>${bd ? `<td>${esc(r.db)}</td>` : ''}${cols.map(([, c]) => `<td>${esc(val(r[c]))}</td>`).join('')}</tr>`).join('')}</tbody></table>${rows.length > max ? `<div class="msg">+${rows.length - max} linha(s)</div>` : ''}</div>`; }).join('')
       : '<div class="msg">Nenhum relatório encontrado para este item no dia escolhido.</div>';
   }
 
@@ -1452,7 +1475,7 @@ ORDER BY d.name;
       const cresc = r.cTipo === 'DESLIGADO' ? 'desligado' : r.cTipo === 'PERCENT' ? `${nf.format(r.cVal || 0)}% (${gb(r.prox)})` : gb(r.cVal);
       return { o: ps[sev], html: `<tr${attrSrv(r.srv)}><td>${srvHtml(r.srv)} ${badge(r.amb)}</td><td>${esc(r.db)}<br><small>${esc(r.arquivo)} · ${esc(r.tipoArq)}</small></td>
         <td class="n">${gb(r.tam)}</td><td class="n">${esc(cresc)}</td><td class="n">${r.limite > 0 ? gb(r.limite) : 'sem limite'}</td><td class="n">${gb(r.dLivre)}<br><small>${esc(r.vol)}</small></td>
-        ${sitHtml(sev, w ? w.p.titulo : 'OK')}</tr>` };
+        ${sitHtml(sev, w ? w.p.titulo : r.cTipo !== 'DESLIGADO' ? 'OK' : r.ro ? 'OK: somente leitura' : 'OK: outro arquivo do filegroup cresce')}</tr>` };
     });
     const linhasMail = [...fotos('autogrowth').map(r => ({ ...r, sev: 'sem', sit: `listado no e-mail (${r.seg})` })), ...fotos('autogrowthPct').map(r => ({ ...r, sev: 'warn', sit: `crescimento em %: ${r.status}` }))]
       .map(r => ({ o: ps[r.sev] == null ? 2 : ps[r.sev], html: `<tr${attrSrv(r.srv)}><td>${srvHtml(r.srv)} ${badge(r.amb)}</td><td>${esc(r.db)}<br><small>${esc(r.arquivo)}</small></td><td></td><td></td><td></td><td></td>${sitHtml(r.sev, r.sit)}</tr>` }));
