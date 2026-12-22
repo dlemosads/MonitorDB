@@ -53,11 +53,12 @@ Os scripts só leem views de sistema e `msdb.dbo.backupset`: não criam nem alte
 Precisam da permissão VIEW SERVER STATE e de leitura no msdb.
 
 ## Falhas de backup (backup.html)
-Segunda página, com menu no topo das duas. Lê os e-mails do Veeam (`[Failed]`, `[Warning]`, `[Success]`) em .msg, .eml ou .txt.
+Segunda página (botão **BACKUP** no topo das duas). O botão **↺ Resetar**, nas duas páginas, apaga os dados e lê a pasta de novo. Lê os e-mails do Veeam (`[Failed]`, `[Warning]`, `[Success]`) em .msg, .eml ou .txt.
 Pode usar a mesma pasta do painel: cada página importa só o que é dela.
-- **Resumo:** por servidor, bancos sem backup, último ciclo bom, causa, **fonte** (mensagem original) e **detalhe** (o que fazer, linha do tempo, períodos com falha, bancos).
+- **Falhas** (Veeam): por servidor, bancos sem backup, último ciclo bom, causa, **fonte** (mensagem original) e **detalhe** (o que fazer, linha do tempo, períodos com falha, bancos).
 - **Histórico:** servidor x dia e a lista de e-mails recebidos (90 dias).
 - A situação é a do último e-mail: se o Veeam só avisa quando falha, a recuperação não aparece.
+- **Backup** (farol, `[farol]-[backup]-[lg]`, `[full]`…): os servidores e bancos com problema (ex.: NOT RUNNING), com a data do último backup. Os bancos em RECOVERY SIMPLE aparecem numa tabela própria. Se o Veeam estiver falhando num servidor que o farol não listou, aparece um aviso.
 - Formato testado com e-mail real: backup de log do SQL Server. As regras estão na aba Importar.
 
 ## Regras dos alertas

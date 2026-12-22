@@ -207,7 +207,7 @@ textarea { width: 100%; height: 120px; border: 1px solid var(--border); border-r
       <div class="seg" id="fTema"><button data-v="auto" title="Segue o tema do Windows">Automático</button><button data-v="claro">☀ Claro</button><button data-v="escuro">☾ Escuro</button></div>
     </div>
   </div>
-  <nav class="paginas"><a href="painel.html" class="on" aria-current="page">Espaço e alertas</a><a href="backup.html">Falhas de backup</a></nav>
+  <nav class="paginas"><a href="painel.html" class="on" aria-current="page">Espaço e alertas</a><a href="backup.html">BACKUP</a></nav>
   <div id="faixa"></div>
 
   <div class="filtros">
@@ -220,6 +220,7 @@ textarea { width: 100%; height: 120px; border: 1px solid var(--border); border-r
     <span id="fSrv"></span>
     <span style="flex:1"></span>
     <button class="btn pri" id="btnPasta" title="Relê a pasta dos e-mails (e as subpastas) e importa só os arquivos novos">⟳ Atualizar da pasta</button>
+    <button class="btn" id="btnReset" title="Apaga os dados desta página e lê os e-mails da pasta de novo">↺ Resetar</button>
   </div>
   <div class="dias" id="fDia"></div>
 
@@ -590,14 +591,14 @@ textarea { width: 100%; height: 120px; border: 1px solid var(--border); border-r
   function importarBlocos(lista, dataPadrao) {
     const tot = {}; let lidos = 0, vazios = 0, veeam = 0;
     lista.forEach(b => {
-      if (/^\s*\[(failed|warning|success)\]/i.test(b.assunto || '') || /Veeam Backup & Replication/i.test(b.corpo || '')) { veeam++; return; }   // vai na página backup.html
+      if (/^\s*\[(failed|warning|success)\]/i.test(b.assunto || '') || /Veeam Backup & Replication/i.test(b.corpo || '') || /\[farol\]/i.test(b.assunto || '') && /\[backup\]/i.test(b.assunto || '')) { veeam++; return; }   // vai na página backup.html
       const r = processarEmail(b, dataPadrao);
       if (!Object.keys(r).length) { vazios++; return; }
       lidos++; Object.entries(r).forEach(([t, n]) => tot[t] = (tot[t] || 0) + n);
     });
     salvar(); render();
     const partes = Object.entries(tot).map(([t, n]) => `${TIPOS[t]}: ${nf.format(n)}`);
-    return `${lidos} e-mail(s) importado(s)` + (partes.length ? ` — ${partes.join(' · ')}` : '') + (vazios ? ` · ${vazios} sem tabela reconhecida` : '') + (veeam ? ` · ${veeam} de backup (Veeam): importe na página Falhas de backup` : '') + '.';
+    return `${lidos} e-mail(s) importado(s)` + (partes.length ? ` — ${partes.join(' · ')}` : '') + (vazios ? ` · ${vazios} sem tabela reconhecida` : '') + (veeam ? ` · ${veeam} de backup (Veeam ou farol): importe na página Falhas de backup` : '') + '.';
   }
 
   // texto colado ou .txt: e-mails do Outlook (com "De:/Enviado em:") ou um e-mail só (1ª linha = [assunto])
@@ -609,7 +610,7 @@ textarea { width: 100%; height: 120px; border: 1px solid var(--border); border-r
     if ((m = s.match(/(\d{4})-(\d{2})-(\d{2})/))) return m[0];
     if ((m = s.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/))) return iso(+m[3], +m[2], +m[1]);
     if ((m = s.match(/(\d{1,2}) de ([a-zç]+) de (\d{4})/)) && MESES[m[2]]) return iso(+m[3], MESES[m[2]], +m[1]);
-    if ((m = s.match(/([a-z]+) (\d{1,2}), (\d{4})/)) && MESES[m[1]]) return iso(+m[3], MESES[m[1]], +m[2]);
+    if ((m = s.match(/([a-zç]+) (\d{1,2})[-,\s]+(\d{4})/)) && MESES[m[1]]) return iso(+m[3], MESES[m[1]], +m[2]);
     return null;
   }
   const RE_DE = /^(de|from)\s*:/i, RE_ENVIO = /^(enviado em|enviada em|sent|data|date)\s*:/i, RE_ASSUNTO = /^(assunto|subject)\s*:/i;
@@ -1633,6 +1634,12 @@ ORDER BY d.name;
   $('fileIn').onchange = e => { importarArquivos(e.target.files); e.target.value = ''; };
   $('dirIn').onchange = e => { importarArquivos(e.target.files, true); e.target.value = ''; };
   $('btnPasta').onclick = $('btnPasta2').onclick = () => lerPasta(false);
+  // resetar: apaga os dados (mantém filtros, tema e a pasta escolhida) e lê a pasta de novo
+  $('btnReset').onclick = async () => {
+    if (!confirm('Apagar os dados desta página e importar os e-mails de novo?\n\nA pasta escolhida continua guardada: os e-mails dela serão lidos outra vez.')) return;
+    S = Object.assign(novo(), { cfg: S.cfg }); salvar(); render();
+    if (await pastaGuardada()) lerPasta(false); else $('msgImport').textContent = 'Dados apagados. Clique em "Atualizar da pasta" ou arraste os e-mails para importar de novo.';
+  };
   mostrarPasta();
   addEventListener('dragover', e => e.preventDefault());
   addEventListener('drop', async e => {

@@ -216,6 +216,11 @@ i.ok { height: 6px; background: var(--good); } i.atraso { height: 11px; backgrou
 .matriz td, .matriz th { text-align: center; } .matriz td:first-child, .matriz th:first-child { text-align: left; }
 .matriz td small { display: block; font-size: 10px; } .matriz .ic { vertical-align: middle; }
 .rolar-x { overflow-x: auto; }
+.vazio .ic { vertical-align: -4px; margin-right: 4px; }
+.farol { margin-bottom: 14px; } .farol .cab-f { font-size: 13px; color: var(--ink-2); margin: 0 0 6px; } .farol .cab-f b { color: var(--ink); }
+.farol h3 { font-size: 14px; margin: 18px 0 6px; display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; } .farol h3 small { font-weight: 400; font-size: 12px; color: var(--ink-2); }
+.farol details { margin-top: 8px; font-size: 13px; } .farol summary { cursor: pointer; } .farol details > div { margin-top: 8px; }
+.cruza { border: 1px solid var(--border); border-left: 4px solid var(--warn); background: var(--surface); border-radius: 8px; padding: 8px 12px; margin: 0 0 10px; font-size: 13px; }
 </style>
 </head>
 <body>
@@ -226,7 +231,7 @@ i.ok { height: 6px; background: var(--good); } i.atraso { height: 11px; backgrou
       <div class="seg" id="fTema"><button data-v="auto" title="Segue o tema do Windows">Automático</button><button data-v="claro">☀ Claro</button><button data-v="escuro">☾ Escuro</button></div>
     </div>
   </div>
-  <nav class="paginas"><a href="painel.html">Espaço e alertas</a><a href="backup.html" class="on" aria-current="page">Falhas de backup</a></nav>
+  <nav class="paginas"><a href="painel.html">Espaço e alertas</a><a href="backup.html" class="on" aria-current="page">BACKUP</a></nav>
   <div id="faixa"></div>
 
   <div class="filtros">
@@ -236,16 +241,23 @@ i.ok { height: 6px; background: var(--good); } i.atraso { height: 11px; backgrou
     <span style="flex:1"></span>
     <button class="btn pri" id="btnPasta" title="Relê a pasta dos e-mails (e as subpastas) e importa só os arquivos novos">⟳ Atualizar da pasta</button>
     <button class="btn" id="btnProcurar" title="Escolher outra pasta de e-mails">📁 Procurar pasta</button>
+    <button class="btn" id="btnReset" title="Apaga os dados desta página e lê os e-mails da pasta de novo">↺ Resetar</button>
   </div>
 
   <nav class="abas" id="abas">
-    <button data-aba="resumo">Resumo</button><button data-aba="historico">Histórico</button><button data-aba="importar">Importar</button>
+    <button data-aba="resumo">Falhas</button><button data-aba="farol">Backup</button><button data-aba="historico">Histórico</button><button data-aba="importar">Importar</button>
   </nav>
 
   <section data-aba="resumo">
     <div class="resumo" id="resumo"></div>
-    <h2>Situação por servidor <small>conforme o último e-mail de cada job · clique na linha para ver os detalhes</small></h2>
+    <h2>Falhas do Veeam <small>conforme o último e-mail de cada job · clique na linha para ver os detalhes</small></h2>
     <div id="lista" class="bk"></div>
+  </section>
+
+  <section data-aba="farol">
+    <div class="resumo" id="resumoF"></div>
+    <h2>Farol de backup <small>e-mail [farol]-[backup] · servidores e bancos que o relatório listou</small></h2>
+    <div id="farol"></div>
   </section>
 
   <section data-aba="historico">
@@ -262,7 +274,7 @@ i.ok { height: 6px; background: var(--good); } i.atraso { height: 11px; backgrou
     </div>
     <div class="drop">Arraste aqui os e-mails ou pastas inteiras (<b>.msg</b>, <b>.eml</b> ou <b>.txt</b>) ou
       <label class="link" style="font-size:13px">clique para escolher arquivos<input type="file" id="fileIn" accept=".txt,.eml,.msg" multiple hidden></label>.
-      <div class="msg" style="margin-top:6px">Pode ser a mesma pasta do outro painel: aqui só entram os e-mails de backup.</div></div>
+      <div class="msg" style="margin-top:6px">Pode ser a mesma pasta do outro painel: aqui só entram os e-mails de backup (Veeam e farol).</div></div>
     <div class="msg" id="msgImport" style="margin-top:8px"></div>
     <details style="margin-top:10px"><summary class="msg" style="cursor:pointer">Ou colar o texto de um e-mail</summary>
       <div class="linha">Assunto (se não estiver no texto) <input type="text" id="assuntoColado" style="width:360px" placeholder="[Failed] Nome do job"></div>
@@ -275,6 +287,7 @@ i.ok { height: 6px; background: var(--good); } i.atraso { height: 11px; backgrou
       <b>⚠️ Atenção:</b> houve falha ou atraso, mas o último ciclo terminou bem; ou há banco sem backup de base.
       <b>Bancos sem backup</b> não conta os excluídos do job (Excluded).
       <b>Último ciclo bom:</b> fim do último ciclo em que nenhum banco ficou de fora.
+      <b>Resetar</b> apaga os dados desta página (não a pasta, o tema e os filtros) e lê os e-mails de novo. <b>Farol:</b> ⛔ status com NOT RUNNING, FAIL, ERROR ou STOP · ⚠️ outro status desconhecido · RECOVERY SIMPLE fica à parte (sem backup de log é o esperado nesse modo).
       As horas são contadas até o último ciclo do e-mail, não até agora: se o Veeam só envia e-mail quando falha, uma recuperação não aparece aqui.</div>
   </section>
 </div>
@@ -301,7 +314,7 @@ i.ok { height: 6px; background: var(--good); } i.atraso { height: 11px; backgrou
   const pad = n => String(n).padStart(2, '0');
   const fmtData = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
   const hoje = () => fmtData(new Date());
-  const ic = s => `<i class="ic ${s}">${{ crit: '!', warn: '!', ok: '✓' }[s]}</i>`;
+  const ic = s => `<i class="ic ${s}">${{ crit: '!', warn: '!', ok: '✓', sem: 'i' }[s]}</i>`;
   // instantes em segundos, na hora local do e-mail
   const D = s => new Date(s * 1000);
   const dia = s => fmtData(D(s));
@@ -312,7 +325,7 @@ i.ok { height: 6px; background: var(--good); } i.atraso { height: 11px; backgrou
   const plural = (n, um, varios) => `${nf.format(n)} ${n === 1 ? um : varios}`;
 
   // ------------------------------------------------------------------ estado (fica neste navegador)
-  const novo = () => ({ execs: {}, arquivos: {}, cfg: { sit: '', busca: '', aba: 'resumo' } });
+  const novo = () => ({ execs: {}, farol: {}, arquivos: {}, cfg: { sit: '', busca: '', aba: 'resumo' } });
   let S; try { S = JSON.parse(localStorage.getItem(CHAVE)); } catch (e) { S = null; }
   if (S) S = Object.assign(novo(), S);
   const salvar = () => { try { localStorage.setItem(CHAVE, JSON.stringify(S)); } catch (e) { alert('Não foi possível salvar no navegador (espaço cheio?). Use "Salvar backup dos dados".'); } };
@@ -327,7 +340,7 @@ i.ok { height: 6px; background: var(--good); } i.atraso { height: 11px; backgrou
     if ((m = s.match(/(\d{4})-(\d{2})-(\d{2})/))) return m[0];
     if ((m = s.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/))) return iso(+m[3], +m[2], +m[1]);
     if ((m = s.match(/(\d{1,2}) de ([a-zç]+) de (\d{4})/)) && MESES[m[2]]) return iso(+m[3], MESES[m[2]], +m[1]);
-    if ((m = s.match(/([a-z]+) (\d{1,2}), (\d{4})/)) && MESES[m[1]]) return iso(+m[3], MESES[m[1]], +m[2]);
+    if ((m = s.match(/([a-zç]+) (\d{1,2})[-,\s]+(\d{4})/)) && MESES[m[1]]) return iso(+m[3], MESES[m[1]], +m[2]);
     return null;
   }
   const RE_DE = /^(de|from)\s*:/i, RE_ENVIO = /^(enviado em|enviada em|sent|data|date)\s*:/i, RE_ASSUNTO = /^(assunto|subject)\s*:/i;
@@ -394,7 +407,7 @@ i.ok { height: 6px; background: var(--good); } i.atraso { height: 11px; backgrou
     const doc = new DOMParser().parseFromString(html, 'text/html');
     doc.querySelectorAll('style,script,head').forEach(e => e.remove());
     // quebras do código-fonte não são quebras de linha do e-mail
-    const w = doc.createTreeWalker(doc.documentElement, NodeFilter.SHOW_TEXT); while (w.nextNode()) w.currentNode.data = w.currentNode.data.replace(/[ \t\r\n]+/g, ' ');
+    const w = doc.createTreeWalker(doc.documentElement, NodeFilter.SHOW_TEXT); while (w.nextNode()) if (!w.currentNode.parentElement || !w.currentNode.parentElement.closest('pre')) w.currentNode.data = w.currentNode.data.replace(/[ \t\r\n]+/g, ' ');
     doc.querySelectorAll('br').forEach(e => e.replaceWith('\n'));
     doc.querySelectorAll('td,th').forEach(e => e.append('\t'));
     doc.querySelectorAll('tr,p,div,li,pre,h1,h2,h3,h4,table').forEach(e => e.append('\n'));
@@ -601,9 +614,68 @@ i.ok { height: 6px; background: var(--good); } i.atraso { height: 11px; backgrou
   }
   const chaveJob = e => `${e.srv}|${e.job}|${e.log ? 'log' : 'full'}`.toLowerCase();
 
+  // ------------------------------------------------------------------ farol de backup: [farol]-[backup]-[lg] (texto de largura fixa do sqlcmd)
+  const ehFarol = b => /\[farol\]/i.test(b.assunto || '') && /\[backup\]/i.test(b.assunto || '') || /\bBACKUP_FINISH_DATE\b/i.test(b.corpo || '');
+  const MES3 = { jan: 1, feb: 2, fev: 2, mar: 3, apr: 4, abr: 4, may: 5, mai: 5, jun: 6, jul: 7, aug: 8, ago: 8, sep: 9, set: 9, oct: 10, out: 10, nov: 11, dec: 12, dez: 12 };
+  function dataSql(s) {
+    s = String(s || '').trim(); let m;
+    if (!s || /^null$/i.test(s)) return null;
+    const hora = (h, ap) => ap ? h % 12 + (/pm/i.test(ap) ? 12 : 0) : h;
+    if ((m = s.match(/^([a-z]{3})[a-z]*\.?\s+(\d{1,2}),?\s+(\d{4})\s+(\d{1,2}):(\d{2})(?::\d{2})?\s*(am|pm)?/i)) && MES3[m[1].toLowerCase()])
+      return new Date(+m[3], MES3[m[1].toLowerCase()] - 1, +m[2], hora(+m[4], m[6]), +m[5]) / 1000;
+    if ((m = s.match(/^(\d{4})-(\d{2})-(\d{2})(?:[ t](\d{2}):(\d{2}))?/i))) return new Date(+m[1], +m[2] - 1, +m[3], +(m[4] || 0), +(m[5] || 0)) / 1000;
+    if ((m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{2}))?/))) return new Date(+m[3], +m[2] - 1, +m[1], +(m[4] || 0), +(m[5] || 0)) / 1000;
+    return null;
+  }
+  // colunas pela linha de tracinhos; linha mais curta que o começo da 2ª coluna = pedaço que o e-mail quebrou da linha anterior
+  function tabelasFixas(txt) {
+    const L = String(txt || '').replace(/\u00a0/g, ' ').replace(/\t/g, ' ').split(/\r?\n/), tabs = [];
+    for (let i = 0; i < L.length; i++) {
+      if (!/^\s*-{3,}( +-{3,})*\s*$/.test(L[i])) continue;
+      const pos = [...L[i].matchAll(/-+/g)].map(m => m.index);
+      let cab = []; for (let k = i - 1; k >= 0 && L[k].trim() && cab.length < pos.length; k--) cab = L[k].trim().split(/\s+/).concat(cab);
+      if (cab.length !== pos.length) continue;
+      const rows = [];
+      for (i++; i < L.length; i++) {
+        const l = L[i].replace(/\s+$/, ''); if (!l.trim() || /^\(\d+ (rows?|linhas?)/i.test(l.trim()) || /^\s*-{3,}/.test(l)) break;
+        if (rows.length && pos.length > 1 && l.length <= pos[1]) { const r = rows[rows.length - 1]; r[r.length - 1] = (r[r.length - 1] + ' ' + l.trim()).trim(); continue; }
+        rows.push(pos.map((p, j) => l.slice(p, j + 1 < pos.length ? pos[j + 1] : undefined).trim()));
+      }
+      i--;
+      tabs.push({ cab: cab.map(c => c.toUpperCase()), rows });
+    }
+    return tabs;
+  }
+  function montarFarol(b) {
+    const tabs = tabelasFixas(b.corpo).filter(t => t.cab.includes('SERVERNAME') && t.cab.includes('BACKUP_FINISH_DATE'));
+    if (!tabs.length) return null;
+    const srvs = [], dbs = [];
+    tabs.forEach(t => {
+      const ix = n => t.cab.indexOf(n), iS = ix('SERVERNAME'), iD = ix('DATABASE_NAME'), iF = ix('BACKUP_FINISH_DATE'), iT = ix('STATUS');
+      t.rows.forEach(r => {
+        const o = { srv: r[iS], fim: dataSql(r[iF]), st: iT >= 0 ? r[iT].replace(/\s+/g, ' ').trim() : '' };
+        if (!o.srv) return;
+        if (iD >= 0) { o.db = r[iD]; dbs.push(o); } else srvs.push(o);
+      });
+    });
+    const t = [...String(b.assunto || '').matchAll(/\[([^\]]+)\]/g)].map(m => m[1].trim().toLowerCase()), iB = t.indexOf('backup');
+    return { assunto: b.assunto || '(sem assunto)', tipo: iB >= 0 && t[iB + 1] && t[iB + 1] !== 'all' ? t[iB + 1] : '', amb: t.find(x => /^[dhp]$/.test(x)) || '',
+      empresa: t[0] && t[0] !== 'sql' ? t[0] : '', ts: b.ts || Math.round(Date.now() / 1000), srvs, dbs };
+  }
+  const classeFarol = o => { const s = (o.st || '').toUpperCase();
+    return /RECOVERY SIMPLE/.test(s) ? 'info' : /NOT RUNNING|FAIL|ERRO|STOP|PARAD/.test(s) ? 'crit' : /^(OK|SUCCESS|SUCESSO|RUNNING|EM DIA)$/.test(s) ? 'ok' : 'warn'; };
+  const NOME_TIPO = { lg: 'Backup de log', log: 'Backup de log', full: 'Backup full', fl: 'Backup full', diff: 'Backup diferencial', df: 'Backup diferencial' };
+  function guardarFarol(f) {
+    const g = f.assunto.toLowerCase(), x = S.farol[g] || (S.farol[g] = { assunto: f.assunto, tipo: f.tipo, amb: f.amb, empresa: f.empresa, dias: {} }), d = dia(f.ts);
+    if (!x.dias[d] || x.dias[d].ts <= f.ts) x.dias[d] = { ts: f.ts, srvs: f.srvs, dbs: f.dbs };     // o e-mail mais novo do dia vale
+    Object.keys(x.dias).sort().slice(0, -30).forEach(k => delete x.dias[k]);
+  }
+  const ultimoFarol = g => { const ds = Object.keys(g.dias).sort(); return ds.length ? { d: ds[ds.length - 1], ...g.dias[ds[ds.length - 1]] } : null; };
+
   function importarBlocos(blocos) {
     let ok = 0, fora = 0, vazios = 0;
     blocos.forEach(b => {
+      if (ehFarol(b)) { const f = montarFarol(b); if (f) { guardarFarol(f); ok++; } else vazios++; return; }
       if (!ehVeeam(b)) { fora++; return; }
       const es = b.execs || montar(b); if (!es.length) { vazios++; return; }
       ok++;
@@ -616,7 +688,7 @@ i.ok { height: 6px; background: var(--good); } i.atraso { height: 11px; backgrou
       if (l.length > 1 && e.fim < lim) delete S.execs[id]; else if (l.length > 5) { e.iv = []; e.dbs = []; }
     });
     salvar(); render();
-    return `${plural(ok, 'e-mail de backup importado', 'e-mails de backup importados')}.` + (fora ? ` ${plural(fora, 'e-mail de outro assunto ignorado', 'e-mails de outros assuntos ignorados')}.` : '') + (vazios ? ` ${vazios} do Veeam sem formato reconhecido.` : '');
+    return `${plural(ok, 'e-mail de backup importado', 'e-mails de backup importados')}.` + (fora ? ` ${plural(fora, 'e-mail de outro assunto ignorado', 'e-mails de outros assuntos ignorados')}.` : '') + (vazios ? ` ${vazios} de backup sem formato reconhecido.` : '');
   }
 
   // ------------------------------------------------------------------ importação
@@ -634,7 +706,8 @@ i.ok { height: 6px; background: var(--good); } i.atraso { height: 11px; backgrou
         const ler = /\.msg$/i.test(f.name) ? lerMsg : /\.eml$/i.test(f.name) ? lerEml : null;
         if (ler) {
           const u8 = new Uint8Array(await f.arrayBuffer()); let b = ler(u8);
-          if (ehVeeam(b) && !completo(b)) { const h = ler(u8, true); if (completo(h)) b = h; }   // o texto puro veio sem as tabelas: usa o HTML
+          if (ehVeeam(b) && !ehFarol(b) && !completo(b)) { const h = ler(u8, true); if (completo(h)) b = h; }
+          if (ehFarol(b) && !montarFarol(b)) { const h = ler(u8, true); if (montarFarol(h)) b = h; }   // o texto puro veio sem as tabelas: usa o HTML
           blocos.push(b);
         } else blocos.push(...blocosDeTexto(await lerArquivoTexto(f), f.name));
         S.arquivos[idArq(f)] = hoje();
@@ -738,14 +811,58 @@ i.ok { height: 6px; background: var(--good); } i.atraso { height: 11px; backgrou
       <button class="link det-btn" data-abre="${esc('d|' + k)}" aria-expanded="${det}">${det ? 'fechar ▴' : 'detalhe ▾'}</button>
       ${fon ? `<div class="abre">${fonteHtml(e)}</div>` : ''}${det ? `<div class="abre">${detalheHtml(e)}</div>` : ''}</div>`;
   }
+  const casaF = (o) => { const b = (S.cfg.busca || '').toLowerCase(); return !b || [o.srv, o.db].some(x => String(x || '').toLowerCase().includes(b)); };
+  const desde = t => t ? `${dataBRc(t)} <small>(há ${duracao(Date.now() / 1000 - t)})</small>` : '<small>nunca / não informado</small>';
+  const dataBRc = t => `${ddmm(t)}/${D(t).getFullYear()} ${hhmm(t)}`;
+  const NOME_SIT = { crit: 'Falhando', warn: 'Atenção', ok: 'OK' };
+  const escondidos = (n, o) => n ? `<div class="vazio">${plural(n, o[0], o[1])} ${n === 1 ? 'escondido' : 'escondidos'} ${[S.cfg.sit ? `pelo filtro <b>${NOME_SIT[S.cfg.sit]}</b>` : '', S.cfg.busca ? `pela busca "${esc(S.cfg.busca)}"` : ''].filter(Boolean).join(' e ')}.
+    <button class="link" data-mostrar style="font-size:13px">mostrar todos</button></div>` : '';
+  function farolHtml(atuais) {
+    const blocos = Object.values(S.farol).filter(g => ultimoFarol(g)).sort((a, b) => (a.tipo || '').localeCompare(b.tipo || '') || a.assunto.localeCompare(b.assunto));
+    if (!blocos.length) return { html: '<div class="vazio">Nenhum e-mail do farol importado.</div>', crit: 0, T: null };
+    let crit = 0; const T = { prob: 0, srvProb: new Set(), simples: 0, srvSimples: new Set(), ts: 0 };
+    const html = blocos.map(g => {
+      const u = ultimoFarol(g), linhas = [...u.srvs, ...u.dbs].map(o => ({ ...o, c: classeFarol(o) }));
+      const prob = linhas.filter(o => (o.c === 'crit' || o.c === 'warn') && casaF(o) && (!S.cfg.sit || o.c === S.cfg.sit)).sort((a, b) => (a.c === 'crit' ? 0 : 1) - (b.c === 'crit' ? 0 : 1) || (a.db ? 1 : 0) - (b.db ? 1 : 0) || a.srv.localeCompare(b.srv));
+      crit += linhas.filter(o => o.c === 'crit').length; T.ts = Math.max(T.ts, u.ts);
+      linhas.forEach(o => { if (o.c === 'crit' || o.c === 'warn') { T.prob++; T.srvProb.add(o.srv); } else if (o.c === 'info') { T.simples++; T.srvSimples.add(o.srv); } });
+      const simples = linhas.filter(o => o.c === 'info' && casaF(o)), porSrv = {};
+      simples.forEach(o => (porSrv[o.srv] = porSrv[o.srv] || []).push(o.db || '(servidor)'));
+      // Veeam falhando no horário do farol, mas o farol não listou o servidor como problema
+      const log = /^(lg|log)$/.test(g.tipo), cruza = !log || (S.cfg.sit && S.cfg.sit !== 'warn') ? [] : atuais.filter(casa).filter(e => e.log && e.iv.length && e.bom && u.ts > e.bom && u.ts <= e.ate + 3600
+        && !linhas.some(o => (o.c === 'crit' || o.c === 'warn') && o.srv.toLowerCase().split('.')[0] === e.srv.toLowerCase().split('.')[0]));
+      return `<div class="farol"><div class="cab-f"><b>${esc(NOME_TIPO[g.tipo] || 'Backup' + (g.tipo ? ' ' + g.tipo : ''))}</b>${g.amb ? ` · ${{ p: 'PRD', h: 'HML', d: 'DEV' }[g.amb]}` : ''}${g.empresa ? ` · ${esc(g.empresa)}` : ''} · e-mail de ${quando(u.ts)}
+          · <span title="${esc(g.assunto)}">${esc(g.assunto)}</span></div>
+        ${cruza.map(e => `<div class="cruza">${ic('warn')} <b>${esc(e.srv)}</b>: no Veeam, o backup de log está falhando desde ${quando(e.bom)}, mas este farol (${quando(u.ts)}) não listou o servidor como problema. Vale conferir por quê: um dos dois relatórios não está vendo a falha.</div>`).join('')}
+        <h3>Problemas <small>${plural(linhas.filter(o => o.c === 'crit' || o.c === 'warn').length, 'item', 'itens')}</small></h3>
+        ${prob.length ? `<div class="rolar-x"><table><thead><tr><th></th><th>Servidor</th><th>Banco</th><th class="n">Último backup</th><th>Status</th></tr></thead><tbody>${prob.map(o =>
+          `<tr><td>${ic(o.c)}</td><td><b>${esc(o.srv)}</b></td><td>${o.db ? esc(o.db) : '<small>servidor inteiro</small>'}</td><td class="n">${desde(o.fim)}</td><td>${esc(o.st || '—')}</td></tr>`).join('')}</tbody></table></div>`
+          : escondidos(linhas.filter(o => o.c === 'crit' || o.c === 'warn').length, ['problema', 'problemas']) || `<div class="vazio">${ic('ok')} Nenhum problema${S.cfg.busca ? ' para a busca' : ' neste e-mail'}.</div>`}
+        ${simples.length && (!S.cfg.sit || S.cfg.sit === 'ok') ? `<h3>${ic('sem')} Bancos em RECOVERY SIMPLE <small>${plural(simples.length, 'banco', 'bancos')} em ${plural(Object.keys(porSrv).length, 'servidor', 'servidores')} · sem backup de log, o que é esperado nesse modo</small></h3><div>
+          <div class="msg" style="margin-bottom:6px">Nesse modo, uma restauração volta só até o último backup full ou diferencial. Confirme se algum destes deveria estar em FULL.</div>
+          <div class="rolar"><table><thead><tr><th>Servidor</th><th class="n">Bancos</th><th>Nomes</th></tr></thead><tbody>${Object.entries(porSrv).sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0])).map(([s, l]) =>
+            `<tr><td><b>${esc(s)}</b></td><td class="n">${l.length}</td><td><small>${esc(l.join(', '))}</small></td></tr>`).join('')}</tbody></table></div></div>` : ''}</div>`;
+    }).join('');
+    return { html, crit, T };
+  }
+
   function render() {
     const todas = Object.values(S.execs).sort((a, b) => b.fim - a.fim), atuais = [], visto = new Set();
     todas.forEach(e => { const k = chaveJob(e); if (!visto.has(k)) { visto.add(k); atuais.push(e); } });
-    $('meta').textContent = todas.length ? `${plural(todas.length, 'relatório', 'relatórios')} do Veeam · mais recente de ${quando(todas[0].fim)}` : 'Nenhum e-mail importado';
+    const nF = Object.values(S.farol).reduce((s, g) => s + Object.keys(g.dias).length, 0);
+    $('meta').textContent = todas.length || nF ? `${plural(todas.length, 'relatório', 'relatórios')} do Veeam${todas.length ? ` · mais recente de ${quando(todas[0].fim)}` : ''}${nF ? ` · ${plural(nF, 'e-mail', 'e-mails')} do farol` : ''}` : 'Nenhum e-mail importado';
     document.querySelectorAll('#fSit button').forEach(b => b.classList.toggle('on', b.dataset.v === S.cfg.sit));
     if (document.activeElement !== $('fBusca')) $('fBusca').value = S.cfg.busca;
     const busca = atuais.filter(casa), crit = busca.filter(e => e.sit === 'crit');
-    document.querySelectorAll('#abas button').forEach(b => { b.classList.toggle('on', b.dataset.aba === S.cfg.aba); if (b.dataset.aba === 'resumo') b.innerHTML = 'Resumo' + (crit.length ? ` <span class="cont">${crit.length}</span>` : ''); });
+    const F = farolHtml(atuais), cont = n => n ? ` <span class="cont">${n}</span>` : '';
+    $('farol').innerHTML = F.html;
+    document.querySelectorAll('#abas button').forEach(b => { b.classList.toggle('on', b.dataset.aba === S.cfg.aba);
+      if (b.dataset.aba === 'resumo') b.innerHTML = 'Falhas' + cont(crit.length); if (b.dataset.aba === 'farol') b.innerHTML = 'Backup' + cont(F.crit); });
+    const numF = (v, r, i) => `<div class="num"><div class="v">${i ? ic(i) : ''}${v}</div><div class="r">${r}</div></div>`, T = F.T;
+    $('resumoF').innerHTML = !T ? '' : numF(nf.format(T.prob), T.prob === 1 ? 'problema no farol' : 'problemas no farol', T.prob ? 'crit' : 'ok')
+      + numF(nf.format(T.srvProb.size), T.srvProb.size === 1 ? 'servidor com problema' : 'servidores com problema', T.srvProb.size ? 'crit' : 'ok')
+      + numF(nf.format(T.simples), `bancos em RECOVERY SIMPLE<br>em ${plural(T.srvSimples.size, 'servidor', 'servidores')}`, T.simples ? 'sem' : '')
+      + numF(quando(T.ts), 'último e-mail do farol');
     document.querySelectorAll('section[data-aba]').forEach(s => s.classList.toggle('on', s.dataset.aba === S.cfg.aba));
 
     const horas = e => e.iv.length ? e.ate - (e.bom || e.iv[0][0]) : 0, pior = [...crit].sort((a, b) => horas(b) - horas(a))[0], dbs = crit.filter(e => e.log).reduce((s, e) => s + (e.fora || 0), 0);
@@ -757,17 +874,25 @@ i.ok { height: 6px; background: var(--good); } i.atraso { height: 11px; backgrou
 
     const ord = { crit: 0, warn: 1, ok: 2 }, lst = busca.filter(e => !S.cfg.sit || e.sit === S.cfg.sit).sort((a, b) => ord[a.sit] - ord[b.sit] || horas(b) - horas(a) || a.srv.localeCompare(b.srv));
     $('lista').innerHTML = lst.length ? `<div class="alertas"><div class="al-cab"><span></span><span>Servidor / job</span><span class="c">Sem backup</span><span class="c">Último ciclo bom</span><span>Causa</span><span class="c">E-mail</span><span></span></div>${lst.map(linhaHtml).join('')}</div>`
-      : `<div class="vazio">${todas.length ? 'Nada para o filtro atual.' : 'Importe os e-mails de backup: use "Atualizar da pasta" ou arraste os arquivos para esta tela.'}</div>`;
+      : `<div class="vazio">${todas.length ? escondidos(atuais.length, ['job', 'jobs']).replace(/^<div class="vazio">|<\/div>$/g, '') || 'Nada para a busca.' : 'Importe os e-mails de backup: use "Atualizar da pasta" ou arraste os arquivos para esta tela.'}</div>`;
 
     // dia a dia
-    const hist = todas.filter(casa), dias = [...new Set(hist.flatMap(e => Object.keys(e.dias)))].sort().slice(-14), mapa = {};
+    const hist = todas.filter(casa); let dias = [...new Set(hist.flatMap(e => Object.keys(e.dias)))].sort().slice(-14), mapa = {};
     [...hist].reverse().forEach(e => { const m = mapa[chaveJob(e)] || (mapa[chaveJob(e)] = { e, d: {} }); m.e = e; Object.entries(e.dias).forEach(([d, v]) => { const a = m.d[d]; m.d[d] = a ? a.map((x, i) => x + v[i]) : v; }); });
     const cab = d => { const x = new Date(d + 'T12:00:00'); return `${SEM[x.getDay()]}<br>${pad(x.getDate())}/${pad(x.getMonth() + 1)}`; };
+    // farol: uma linha por servidor que teve problema em algum dia
+    const fl = {}, diasF = new Set();
+    Object.values(S.farol).forEach(g => Object.entries(g.dias).forEach(([d, r]) => [...r.srvs, ...r.dbs].forEach(o => { const c = classeFarol(o); if ((c !== 'crit' && c !== 'warn') || !casaF(o)) return;
+      const x = fl[o.srv] || (fl[o.srv] = {}); const a = x[d] || (x[d] = { c, n: 0 }); a.n++; if (c === 'crit') a.c = 'crit'; diasF.add(d); })));
+    dias = [...new Set([...dias, ...diasF])].sort().slice(-14);
+    const linhasF = Object.entries(fl).sort((a, b) => a[0].localeCompare(b[0])).map(([s, x]) => `<tr><td><b>${esc(s)}</b><br><small>farol de backup</small></td>${dias.map(d => x[d] ? `<td>${ic(x[d].c)}<small>${plural(x[d].n, 'problema', 'problemas')}</small></td>` : '<td><small>—</small></td>').join('')}</tr>`).join('');
     $('matriz').innerHTML = dias.length ? `<table class="matriz"><thead><tr><th>Servidor</th>${dias.map(d => `<th>${cab(d)}</th>`).join('')}</tr></thead><tbody>${Object.values(mapa).sort((a, b) => a.e.srv.localeCompare(b.e.srv)).map(m =>
-      `<tr><td><b>${esc(m.e.srv)}</b><br><small>${m.e.log ? 'log' : 'backup'} · ${esc(m.e.job)}</small></td>${dias.map(d => { const v = m.d[d]; return `<td>${!v ? '<small>—</small>' : `<span title="${v[1]} de ${v[0]} ciclo(s) com falha${v[2] ? `, ${v[2]} com aviso` : ''}">${ic(v[1] ? 'crit' : v[2] ? 'warn' : 'ok')}</span><small>${v[1] ? `${v[1]} de ${v[0]}` : v[2] ? 'aviso' : 'ok'}</small>`}</td>`; }).join('')}</tr>`).join('')}</tbody></table>`
+      `<tr><td><b>${esc(m.e.srv)}</b><br><small>${m.e.log ? 'log' : 'backup'} · ${esc(m.e.job)}</small></td>${dias.map(d => { const v = m.d[d]; return `<td>${!v ? '<small>—</small>' : `<span title="${v[1]} de ${v[0]} ciclo(s) com falha${v[2] ? `, ${v[2]} com aviso` : ''}">${ic(v[1] ? 'crit' : v[2] ? 'warn' : 'ok')}</span><small>${v[1] ? `${v[1]} de ${v[0]}` : v[2] ? 'aviso' : 'ok'}</small>`}</td>`; }).join('')}</tr>`).join('')}${linhasF}</tbody></table>`
       : '<div class="vazio">Nenhum e-mail importado.</div>';
-    $('emails').innerHTML = hist.length ? `<div class="rolar-x"><table><thead><tr><th></th><th class="n">Recebido</th><th>Servidor</th><th>Assunto</th><th class="n">Ciclos com falha</th><th>Causa</th><th></th></tr></thead><tbody>${hist.slice(0, 200).map(e =>
-      `<tr><td>${ic(e.sit)}</td><td class="n">${quando(e.fim)}</td><td><b>${esc(e.srv)}</b></td><td><small>${esc(e.assunto)}</small></td><td class="n">${e.ciclos ? `${e.falhos} de ${e.ciclos}` : '—'}</td><td>${esc(e.causas[0] ? e.causas[0].tit : '—')}</td><td><button class="link" data-rem="${esc(chaveJob(e) + '|' + (e.ini || e.fim))}">remover</button></td></tr>`).join('')}</tbody></table></div>`
+    const mails = [...hist.map(e => ({ t: e.fim, html: `<tr><td>${ic(e.sit)}</td><td class="n">${quando(e.fim)}</td><td><b>${esc(e.srv)}</b></td><td><small>${esc(e.assunto)}</small></td><td class="n">${e.ciclos ? `${e.falhos} de ${e.ciclos}` : '—'}</td><td>${esc(e.causas[0] ? e.causas[0].tit : '—')}</td><td><button class="link" data-rem="${esc(chaveJob(e) + '|' + (e.ini || e.fim))}">remover</button></td></tr>` })),
+      ...Object.entries(S.farol).flatMap(([k, g]) => Object.entries(g.dias).map(([d, r]) => { const l = [...r.srvs, ...r.dbs].map(classeFarol), nc = l.filter(c => c === 'crit').length, nw = l.filter(c => c === 'warn').length;
+        return { t: r.ts, html: `<tr><td>${ic(nc ? 'crit' : nw ? 'warn' : 'ok')}</td><td class="n">${quando(r.ts)}</td><td><small>farol</small></td><td><small>${esc(g.assunto)}</small></td><td class="n">—</td><td>${nc + nw ? plural(nc + nw, 'problema', 'problemas') : 'sem problemas'}${l.length - nc - nw ? ` · ${l.length - nc - nw} em SIMPLE` : ''}</td><td><button class="link" data-rem="farol|${esc(k)}|${d}">remover</button></td></tr>` }; }))].sort((a, b) => b.t - a.t);
+    $('emails').innerHTML = mails.length ? `<div class="rolar-x"><table><thead><tr><th></th><th class="n">Recebido</th><th>Servidor</th><th>Assunto</th><th class="n">Ciclos com falha</th><th>Causa</th><th></th></tr></thead><tbody>${mails.slice(0, 200).map(m => m.html).join('')}</tbody></table></div>`
       : '<div class="vazio">Nenhum e-mail importado.</div>';
   }
 
@@ -777,6 +902,8 @@ i.ok { height: 6px; background: var(--good); } i.atraso { height: 11px; backgrou
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-abre]'), r = e.target.closest('[data-rem]');
     if (b) { alterna(b.dataset.abre); return; }
+    if (e.target.closest('[data-mostrar]')) { S.cfg.sit = ''; S.cfg.busca = ''; $('fBusca').value = ''; salvar(); render(); return; }
+    if (r && r.dataset.rem.startsWith('farol|')) { const [, g, d] = r.dataset.rem.match(/^farol\|(.*)\|([^|]+)$/); if (S.farol[g]) { delete S.farol[g].dias[d]; if (!Object.keys(S.farol[g].dias).length) delete S.farol[g]; } S.arquivos = {}; salvar(); render(); return; }
     if (r) { delete S.execs[r.dataset.rem]; S.arquivos = {}; salvar(); render(); return; }
     if (e.target.closest('button, a, input, label, summary, .abre')) return;
     const l = e.target.closest('.al[data-k]'); if (l) alterna('d|' + l.dataset.k);
@@ -788,6 +915,12 @@ i.ok { height: 6px; background: var(--good); } i.atraso { height: 11px; backgrou
   $('dirIn').onchange = async e => { const l = [...e.target.files]; e.target.value = ''; importarArquivos(l, true); };
   $('btnPasta').onclick = $('btnPasta2').onclick = () => lerPasta(false);
   $('btnProcurar').onclick = () => lerPasta(true);
+  // resetar: apaga os dados (mantém filtros, tema e a pasta escolhida) e lê a pasta de novo
+  $('btnReset').onclick = async () => {
+    if (!confirm('Apagar os dados desta página e importar os e-mails de novo?\n\nA pasta escolhida continua guardada: os e-mails dela serão lidos outra vez.')) return;
+    S = Object.assign(novo(), { cfg: S.cfg }); salvar(); render();
+    if (await pastaGuardada()) lerPasta(false); else aviso('Dados apagados. Clique em "Atualizar da pasta" ou arraste os e-mails para importar de novo.');
+  };
   addEventListener('dragover', e => e.preventDefault());
   addEventListener('drop', async e => {
     e.preventDefault(); const itens = [...e.dataTransfer.items], arqs = [...e.dataTransfer.files];
@@ -795,7 +928,7 @@ i.ok { height: 6px; background: var(--good); } i.atraso { height: 11px; backgrou
   });
   $('btnColar').onclick = () => { const t = $('txtColado').value; if (!t.trim()) return; aviso(importarBlocos(blocosDeTexto(t, null, $('assuntoColado').value.trim()))); $('txtColado').value = ''; };
   $('btnExport').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(S)], { type: 'application/json' })); a.download = `falhas-de-backup-${hoje()}.json`; a.click(); };
-  $('fileBkp').onchange = e => { const f = e.target.files[0]; if (!f) return; f.text().then(t => { try { const x = JSON.parse(t); if (!x.execs) throw 0; S = Object.assign(novo(), x); salvar(); render(); alert('Dados restaurados.'); } catch (_) { alert('Arquivo inválido.'); } }); };
+  $('fileBkp').onchange = e => { const f = e.target.files[0]; if (!f) return; f.text().then(t => { try { const x = JSON.parse(t); if (!x.execs && !x.farol) throw 0; S = Object.assign(novo(), x); salvar(); render(); alert('Dados restaurados.'); } catch (_) { alert('Arquivo inválido.'); } }); };
   $('btnZerar').onclick = () => { if (confirm('Apagar todos os dados de backup guardados neste navegador?')) { S = novo(); salvar(); render(); } };
 
   // primeira abertura: carrega o e-mail de exemplo (exemplo-backup.js), se existir
