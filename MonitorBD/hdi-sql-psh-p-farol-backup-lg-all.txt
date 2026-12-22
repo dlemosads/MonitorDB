@@ -1,0 +1,199 @@
+De:	sqlserver@hdi-yelum.com.br
+Enviado em:	segunda-feira, dezembro 21-2026 04:06
+Para:	SQL Server
+Assunto:	[hdi]-[sql]-[psh]-[p]-[farol]-[backup]-[lg]-[all]
+
+SERVERNAME                               BACKUP_FINISH_DATE   STATUS         
+---------------------------------------- -------------------- ---------------
+HDIWGCPSQLP01                            Feb 26 2026 10:38AM  NOT RUNNING    
+ 
+SERVERNAME                               DATABASE_NAME                            BACKUP_FINISH_DATE   
+STATUS         
+---------------------------------------- ---------------------------------------- -------------------- ---------------
+atuarial.prd.sql.hdi.br                  PortalWebH                               NULL                 RECOVERY SIMPLE
+bi.prd.sql.hdi.br                        BI_Chatbot                               NULL                 RECOVERY SIMPLE
+bi.prd.sql.hdi.br                        BI_HDI                                   NULL                 RECOVERY SIMPLE
+bi.prd.sql.hdi.br                        BI_HDI_EIS                               NULL                 RECOVERY SIMPLE
+bi.prd.sql.hdi.br                        BI_HDI_EIS_RC                            NULL                 RECOVERY SIMPLE
+bi.prd.sql.hdi.br                        BI_HDI_SINISTRO                          NULL                 RECOVERY SIMPLE
+bi.prd.sql.hdi.br                        BI_SANTANDER_DW                          NULL                 RECOVERY 
+SIMPLE
+bi.prd.sql.hdi.br                        HDI_DW                                   NULL                 RECOVERY SIMPLE
+bi.prd.sql.hdi.br                        HDI_DW_ETL                               NULL                 RECOVERY SIMPLE
+bi.prd.sql.hdi.br                        HDI_DW_ODS                               NULL                 RECOVERY SIMPLE
+bi.prd.sql.hdi.br                        ReportServerPowerBI                      NULL                 RECOVERY 
+SIMPLE
+bi.prd.sql.hdi.br                        ReportServerPowerBITempDB                NULL                 RECOVERY 
+SIMPLE
+bissis.prd.sql.hdi.br                    SSISDB                                   NULL                 RECOVERY SIMPLE
+controlacess.prd.sql.hdi.br              W_ACCESS                                 NULL                 RECOVERY 
+SIMPLE
+controlacess.prd.sql.hdi.br              W_ACCESS_EVENTS                          NULL                 
+RECOVERY SIMPLE
+dw.prd.sql.hdi.br                        DWBasica                                 NULL                 RECOVERY SIMPLE
+dw.prd.sql.hdi.br                        DWETL                                    NULL                 RECOVERY SIMPLE
+dw.prd.sql.hdi.br                        DWSinistro                               NULL                 RECOVERY SIMPLE
+dw.prd.sql.hdi.br                        GestaoSeg                                NULL                 RECOVERY SIMPLE
+dw.prd.sql.hdi.br                        PortalWeb                                NULL                 RECOVERY SIMPLE
+gti.prd.sql.hdi.br                       HDICadastroPessoa                        NULL                 RECOVERY 
+SIMPLE
+gti.prd.sql.hdi.br                       HDICorporativo                           NULL                 RECOVERY SIMPLE
+gti.prd.sql.hdi.br                       HDIFramework                             NULL                 RECOVERY SIMPLE
+gti.prd.sql.hdi.br                       HDIMassificado                           NULL                 RECOVERY SIMPLE
+gti.prd.sql.hdi.br                       HDIWorkflow                              NULL                 RECOVERY SIMPLE
+gti.prd.sql.hdi.br                       SantanderCadastroPessoa                  NULL                 RECOVERY 
+SIMPLE
+gti.prd.sql.hdi.br                       SantanderCorporativo                     NULL                 RECOVERY 
+SIMPLE
+gti.prd.sql.hdi.br                       SantanderFramework                       NULL                 RECOVERY 
+SIMPLE
+gti.prd.sql.hdi.br                       SantanderMassificado                     NULL                 RECOVERY 
+SIMPLE
+gti.prd.sql.hdi.br                       SantanderWorkflow                        NULL                 RECOVERY 
+SIMPLE
+HDICENTRALDB                             segfm                                    NULL                 RECOVERY SIMPLE
+HDIWGCPSQLP01                            AffinityDB                               NULL                 NOT RUNNING    
+HDIWSQL08PD02                            ITG_MODULOS5                             NULL                 RECOVERY 
+SIMPLE
+HDIWSQL08PD02                            SUNDB6                                   NULL                 RECOVERY 
+SIMPLE
+HDIWSQL17PB01                            Azure_Active_Directory                   NULL                 RECOVERY 
+SIMPLE
+HDIWSQL17PB01                            DirectoryServices                        NULL                 RECOVERY 
+SIMPLE
+HDIWSQL17PB01                            HDIBXBPMSINP01A                          NULL                 RECOVERY 
+SIMPLE
+HDIWSQL17PB01                            HDIBXBPMSINP01B                          NULL                 RECOVERY 
+SIMPLE
+HDIWSQL17PB01                            HDINET01                                 NULL                 RECOVERY 
+SIMPLE
+HDIWSQL17PB01                            HDINET04                                 NULL                 RECOVERY 
+SIMPLE
+HDIWSQL17PB01                            HDINET07                                 NULL                 RECOVERY 
+SIMPLE
+HDIWSQL17PB01                            HDIST01                                  NULL                 RECOVERY SIMPLE
+HDIWSQL17PB01                            HDIST02                                  NULL                 RECOVERY SIMPLE
+HDIWSQL17PB01                            HDIST03                                  NULL                 RECOVERY SIMPLE
+HDIWSQL17PB01                            HDIST04                                  NULL                 RECOVERY SIMPLE
+HDIWSQL17PB01                            HDIXBLAZE1A                              NULL                 RECOVERY 
+SIMPLE
+HDIWSQL17PB01                            HDIXBLZADB                               NULL                 RECOVERY 
+SIMPLE
+HDIWSQL17PB01                            HDIXBPMEMIP01                            NULL                 RECOVERY 
+SIMPLE
+HDIWSQL17PB01                            HDIXBPMNETP01                            NULL                 RECOVERY 
+SIMPLE
+HDIWSQL17PB01                            HDIXMYSP3                                NULL                 RECOVERY 
+SIMPLE
+HDIWSQL17PB01                            HDIXPATAPPPA01                           NULL                 RECOVERY 
+SIMPLE
+HDIWSQL17PB01                            HDIXPATAPPPA02                           NULL                 RECOVERY 
+SIMPLE
+HDIWSQL17PB01                            HDIXSASRTDMD01                           NULL                 RECOVERY 
+SIMPLE
+HDIWSQL17PB01                            HDIXSASRTDMD02                           NULL                 RECOVERY 
+SIMPLE
+HDIWSQL17PB01                            HDIXSASSFFD01                            NULL                 RECOVERY 
+SIMPLE
+HDIWSQL17PB01                            LogicalShadowDB                          NULL                 RECOVERY 
+SIMPLE
+HDIWSQL17PB01                            ReportServerTempDB                       NULL                 RECOVERY 
+SIMPLE
+HDIWSQL17PB01                            Varonis                                  NULL                 RECOVERY SIMPLE
+HDIWSQL17PB01                            VrnsDomainDB                             NULL                 RECOVERY 
+SIMPLE
+HDIWSQL19PA01                            EGUARDIANGER                             NULL                 RECOVERY 
+SIMPLE
+HDIWSQL19PA01                            EGUARDIANHDI                             NULL                 RECOVERY 
+SIMPLE
+HDIWSQL19PAA                             hdiDBP                                   NULL                 RECOVERY SIMPLE
+HDIWSQL19PAD                             romf                                     NULL                 RECOVERY SIMPLE
+HDIWSQL19PAF                             DbBasesMercado_Gold                      NULL                 RECOVERY 
+SIMPLE
+HDIWSQL19PAF                             DbBasesMercado_Silver                    NULL                 RECOVERY 
+SIMPLE
+HDIWSQL19PAG                             HDICONTDB64                              NULL                 RECOVERY 
+SIMPLE
+HDIWSQL19PAG                             HDISUNDOMAINDB64                         NULL                 RECOVERY 
+SIMPLE
+HDIWSQL19PAG                             ITG_MODULOS_HDI                          NULL                 RECOVERY 
+SIMPLE
+HDIWSQL19PAG                             itg_modulos_lib                          NULL                 RECOVERY 
+SIMPLE
+HDIWSQL19PAG                             itg_modulos_upgrade                      NULL                 RECOVERY 
+SIMPLE
+HDIWSQL19PAG                             ReportServerTempDB                       NULL                 RECOVERY 
+SIMPLE
+HDIWSQL19PAG                             SUNDB_ATIVAS1                            NULL                 RECOVERY 
+SIMPLE
+HDIWSQL19PAG                             SUNDB_ATIVAS2                            NULL                 RECOVERY 
+SIMPLE
+HDIWSQL19PAG                             SUNDB_HDI_IFRS17                         NULL                 RECOVERY 
+SIMPLE
+HDIWSQL19PAH                             AffinityDb                               NULL                 RECOVERY SIMPLE
+HDIWSQL19PAH                             DbSompoETLRenova                         NULL                 RECOVERY 
+SIMPLE
+HDIWSQL19PAH                             DbSompoRenova                            NULL                 RECOVERY 
+SIMPLE
+HDIWSQL19PAL                             SF_BI_ETL                                NULL                 RECOVERY SIMPLE
+HDIWSQL19PAL                             SF_BI_INT                                NULL                 RECOVERY SIMPLE
+HDIWSQL19PAM                             BUREAU_HDI                               NULL                 RECOVERY 
+SIMPLE
+HDIWSQL19PAM                             BUREAU_HDI_ETL                           NULL                 RECOVERY 
+SIMPLE
+HDIWSQL19PAS                             hdiDBP                                   NULL                 RECOVERY SIMPLE
+HDIWSQL19PAT                             AdministradorAmbiental                   NULL                 RECOVERY 
+SIMPLE
+HDIWSQL19PAT                             AdministradorCartaAzul                   NULL                 RECOVERY 
+SIMPLE
+HDIWSQL19PAT                             CotadorAmbiental                         NULL                 RECOVERY 
+SIMPLE
+HDIWSQL19PAT                             CotadorCartaAzul                         NULL                 RECOVERY 
+SIMPLE
+HDIWSQL19PT01                            CITGerling                               NULL                 RECOVERY SIMPLE
+HDIWSQL19PT01                            PortalInstitucionalSTA                   NULL                 RECOVERY 
+SIMPLE
+HDIWSQL19PT01                            wsoffice                                 NULL                 RECOVERY SIMPLE
+HDIWSQL19PU01                            SPEEDY_SANTANDER_AC_VEICULOS             NULL                 
+RECOVERY SIMPLE
+HDIWSQL19PV01                            dpa_repository                           NULL                 RECOVERY 
+SIMPLE
+HDIWSQLGCEPAG                            segcen                                   NULL                 RECOVERY SIMPLE
+HDIWSQLIBMP01                            bpmmonitor_p                             NULL                 RECOVERY 
+SIMPLE
+HDIWSQLIBMP01                            bpmprocess_p_hist                        NULL                 RECOVERY 
+SIMPLE
+infra.prd.sql.hdi.br                     KAVDSK                                   NULL                 RECOVERY SIMPLE
+infra.prd.sql.hdi.br                     KAVSRV                                   NULL                 RECOVERY SIMPLE
+infra.prd.sql.hdi.br                     RedGateMonitor                           NULL                 RECOVERY 
+SIMPLE
+infra.prd.sql.hdi.br                     SolarWindsFlowStorage                    NULL                 RECOVERY 
+SIMPLE
+infra.prd.sql.hdi.br                     SolarWindsOrionLog                       NULL                 RECOVERY 
+SIMPLE
+infra.prd.sql.hdi.br                     VeeamBackup                              NULL                 RECOVERY SIMPLE
+infra.prd.sql.hdi.br                     VeeamONE                                 NULL                 RECOVERY SIMPLE
+resseguro.prd.sql.hdi.br                 DBCIRMAGER                               NULL                 RECOVERY 
+SIMPLE
+resseguro.prd.sql.hdi.br                 DBCIRMAHDI                               NULL                 RECOVERY 
+SIMPLE
+resseguro.prd.sql.hdi.br                 DBCIRMAHIST                              NULL                 RECOVERY 
+SIMPLE
+resseguro.prd.sql.hdi.br                 DBCIRMAWEBGER                            NULL                 RECOVERY 
+SIMPLE
+resseguro.prd.sql.hdi.br                 DWDiagnostics                            NULL                 RECOVERY 
+SIMPLE
+resseguro.prd.sql.hdi.br                 DWQueue                                  NULL                 RECOVERY 
+SIMPLE
+resseguro.prd.sql.hdi.br                 ReportServer                             NULL                 RECOVERY 
+SIMPLE
+resseguro.prd.sql.hdi.br                 ReportServerTempDB                       NULL                 RECOVERY 
+SIMPLE
+romf.prd.sql.hdi.br                      DWDiagnostics                            NULL                 RECOVERY 
+SIMPLE
+romf.prd.sql.hdi.br                      DWQueue                                  NULL                 RECOVERY SIMPLE
+romf.prd.sql.hdi.br                      ITG_MODULOS5                             NULL                 RECOVERY 
+SIMPLE
+romf.prd.sql.hdi.br                      romf                                     NULL                 RECOVERY SIMPLE
+ssis.prd.sql.hdi.br                      SSISDB                                   NULL                 RECOVERY SIMPLE
+
